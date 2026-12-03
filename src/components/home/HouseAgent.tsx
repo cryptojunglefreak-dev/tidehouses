@@ -13,8 +13,8 @@ import { useEffect, useId, useRef } from "react";
  * along the top edge of the chat instead.
  *
  * Everything is driven by one requestAnimationFrame loop that writes SVG attributes directly
- * (no React re-renders). It pauses off-screen and in a hidden tab; with reduced motion he just
- * stands next to the chat.
+ * (no React re-renders). It pauses off-screen and in a hidden tab; with reduced motion he walks
+ * more slowly, without hopping.
  */
 
 const VB = { x: -30, y: -84, w: 290, h: 406 };
@@ -155,7 +155,10 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
     const host = wrap.current;
     const box = host?.parentElement;
     if (!host || !box) return;
+    // With "reduce motion" on (common on iPhones) he still walks — the site owner wants him alive —
+    // but slower, without the hop, and the bubble text appears at once instead of typing.
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const calm = reduce ? 0.7 : 1;
 
     // --- state
     let W = 0;
@@ -224,7 +227,7 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
             from = { ...pos };
             stepT0 = clock;
             const dist = Math.hypot(step.walk.x - from.x, step.walk.y - from.y);
-            walkDur = Math.max(400, (dist / (SPEED * Math.sqrt((from.s + step.walk.s) / 2))) * 1000 * 1.1);
+            walkDur = Math.max(400, (dist / (SPEED * calm * Math.sqrt((from.s + step.walk.s) / 2))) * 1000 * 1.1);
           }
           return;
         }
@@ -249,7 +252,7 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
         from = { ...pos };
         const dist = Math.hypot(step.walk.x - from.x, step.walk.y - from.y);
         const avgS = (from.s + step.walk.s) / 2;
-        walkDur = Math.max(700, (dist / (SPEED * Math.sqrt(avgS))) * 1000 * 1.1);
+        walkDur = Math.max(700, (dist / (SPEED * calm * Math.sqrt(avgS))) * 1000 * 1.1);
         if (Math.abs(step.walk.x - from.x) > 4) facing = step.walk.x > from.x ? 1 : -1;
       } else {
         if (step.face) facing = step.face;
@@ -261,7 +264,7 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
         }
         if (step.act === "idea") {
           bulbStart = clock;
-          hop = 1;
+          hop = reduce ? 0 : 1;
         }
       }
     }
@@ -426,25 +429,6 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
     const late = window.setTimeout(relayout, 1500);
 
     layout();
-    if (reduce) {
-      // stand still next to the chat, pointing at it
-      armF = route.steps[0] && "act" in route.steps[0] ? (route.steps[0].aim ?? -4) : -4;
-      finger = 1;
-      smile = 0.6;
-      if (msgs.current.length) {
-        sayText = msgs.current[0];
-        say = 1;
-      }
-      render();
-      host.style.opacity = "1";
-      return () => {
-        ro.disconnect();
-        io.disconnect();
-        window.removeEventListener("load", relayout);
-        window.clearTimeout(late);
-        box.removeEventListener("input", onType);
-      };
-    }
     host.style.opacity = "1";
     raf = requestAnimationFrame(frame);
     return () => {
@@ -467,12 +451,12 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
     <div
       ref={bubble}
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 z-30 w-max max-w-[min(15.5rem,calc(100vw-2.5rem))] opacity-0 will-change-transform"
+      className="pointer-events-none absolute top-0 left-0 z-30 w-max max-w-[min(12rem,calc(100vw-2.5rem))] opacity-0 will-change-transform sm:max-w-[15.5rem]"
     >
-      <div className="relative rounded-[1.15rem] bg-white px-4 py-2.5 text-start text-[0.875rem] leading-snug font-[520] text-ink shadow-[0_14px_34px_-14px_rgb(11_42_54/0.55)] ring-1 ring-ink/[0.06] sm:text-[0.9375rem]">
+      <div className="relative rounded-[1rem] bg-white px-3 py-2 text-start text-[0.78125rem] leading-snug font-[520] text-ink shadow-[0_14px_34px_-14px_rgb(11_42_54/0.55)] ring-1 ring-ink/[0.06] sm:rounded-[1.15rem] sm:px-4 sm:py-2.5 sm:text-[0.9375rem]">
         {/* invisible full text keeps the size steady while the visible text types itself */}
         <span data-sizer className="invisible block" />
-        <span ref={bubbleText} className="absolute inset-x-4 top-2.5" />
+        <span ref={bubbleText} className="absolute inset-x-3 top-2 sm:inset-x-4 sm:top-2.5" />
         <span ref={tail} className="absolute -bottom-[7px] block h-3.5 w-3.5 -translate-x-1/2 rotate-45 rounded-[3px] bg-white ring-1 ring-ink/[0.06] [clip-path:polygon(100%_0,100%_100%,0_100%)]" />
       </div>
     </div>

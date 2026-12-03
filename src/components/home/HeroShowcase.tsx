@@ -122,7 +122,7 @@ export function HeroShowcase({
         <h1 id="hero-title" className="type-display mx-auto max-w-4xl text-[clamp(2.75rem,1.4rem+5.2vw,6rem)]">
           {t.home.heroTitle}
         </h1>
-        <div className="relative mx-auto mt-28 max-w-3xl md:mt-32 xl:mt-16">
+        <div className="relative mx-auto mt-44 max-w-3xl md:mt-32 xl:mt-16">
           {/* the little agent walks around the chat and along the gallery below, talking in a speech bubble */}
           <WalkingAgent messages={t.home.agentBubbles} />
           <div className="relative z-10">
