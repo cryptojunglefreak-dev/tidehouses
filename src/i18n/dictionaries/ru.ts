@@ -203,6 +203,7 @@ export const ruDict: Dictionary = {
     priceDate: (d) => `Прайс-лист от ${d}. `,
   },
   gallery: {
+    photoCount: (n: number) => `${n} фото`,
     showMore: (n: number) => `Показать ещё фото (${n})`,
     title: "Галерея",
     intro: "Интерьеры, бассейны, террасы и сады наших проектов. Визуализации застройщиков носят иллюстративный характер.",

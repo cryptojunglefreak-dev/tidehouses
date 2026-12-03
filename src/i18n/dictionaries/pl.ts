@@ -196,6 +196,7 @@ export const pl = {
     priceDate: (d: string) => `Cennik z ${d}. `,
   },
   gallery: {
+    photoCount: (n: number) => `${n} ${n === 1 ? "zdjęcie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "zdjęcia" : "zdjęć"}`,
     showMore: (n: number) => `Pokaż kolejne zdjęcia (${n})`,
     title: "Galeria",
     intro: "Wnętrza, baseny, tarasy i ogrody naszych inwestycji. Wizualizacje deweloperów mają charakter poglądowy.",

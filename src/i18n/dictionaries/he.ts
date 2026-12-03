@@ -197,6 +197,7 @@ export const heDict: Dictionary = {
     priceDate: (d) => `מחירון מ-${d}. `,
   },
   gallery: {
+    photoCount: (n: number) => `${n} תמונות`,
     showMore: (n: number) => `הצגת תמונות נוספות (${n})`,
     title: "גלריה",
     intro: "חללי פנים, בריכות, מרפסות וגינות של הפרויקטים שלנו. הדמיות היזמים נועדו להמחשה בלבד.",

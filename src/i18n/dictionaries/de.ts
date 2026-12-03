@@ -199,6 +199,7 @@ export const de: Dictionary = {
     priceDate: (d) => `Preisliste vom ${d}. `,
   },
   gallery: {
+    photoCount: (n: number) => `${n} ${n === 1 ? "Foto" : "Fotos"}`,
     showMore: (n: number) => `Weitere Fotos anzeigen (${n})`,
     title: "Galerie",
     intro: "Innenräume, Pools, Terrassen und Gärten unserer Projekte. Die Visualisierungen der Bauträger dienen nur der Veranschaulichung.",

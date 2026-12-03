@@ -195,6 +195,7 @@ export const thDict: Dictionary = {
     priceDate: (d) => `รายการราคา ณ ${d} `,
   },
   gallery: {
+    photoCount: (n: number) => `${n} ภาพ`,
     showMore: (n: number) => `ดูภาพเพิ่มเติม (${n})`,
     title: "แกลเลอรี",
     intro: "ภายใน สระว่ายน้ำ ระเบียง และสวนของโครงการเรา ภาพจำลองจากผู้พัฒนาใช้เพื่อประกอบเท่านั้น",

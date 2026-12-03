@@ -198,6 +198,7 @@ export const en: Dictionary = {
     priceDate: (d) => `Price list of ${d}. `,
   },
   gallery: {
+    photoCount: (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`,
     showMore: (n: number) => `Show more photos (${n})`,
     title: "Gallery",
     intro: "Interiors, pools, terraces and gardens of our developments. Developer renderings are for illustration only.",
