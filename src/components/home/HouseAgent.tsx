@@ -194,6 +194,10 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
     let msgIdx = 0;
     let ledge: Ledge | undefined;
     let vpLeft = 0;
+    let lastTyped = -1e9;
+    const onType = () => {
+      lastTyped = performance.now();
+    };
     let vpWidth = 0;
 
     const setT = (el: SVGElement | null, v: string) => el?.setAttribute("transform", v);
@@ -207,6 +211,24 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
       vpWidth = document.documentElement.clientWidth;
       const sameLedge = (nextLedge?.top ?? -1) === (ledge?.top ?? -1) || Math.abs((nextLedge?.top ?? 0) - (ledge?.top ?? 0)) < 2;
       if (Math.abs(rect.width - W) < 1 && Math.abs(rect.height - H) < 1 && nextWide === wide && sameLedge && W) return;
+      // Only the height changed (the chat grows as answers appear, many times a second while one is being
+      // written): keep walking and talking, just move the route's points. A full restart here froze him.
+      if (W && Math.abs(rect.width - W) < 1 && nextWide === wide) {
+        const next = buildRoute(rect.width, rect.height, wide, nextLedge);
+        H = rect.height;
+        ledge = nextLedge;
+        if (next.steps.length === route.steps.length) {
+          route = next;
+          const step = route.steps[stepIdx];
+          if ("walk" in step) {
+            from = { ...pos };
+            stepT0 = clock;
+            const dist = Math.hypot(step.walk.x - from.x, step.walk.y - from.y);
+            walkDur = Math.max(400, (dist / (SPEED * Math.sqrt((from.s + step.walk.s) / 2))) * 1000 * 1.1);
+          }
+          return;
+        }
+      }
       W = rect.width;
       H = rect.height;
       wide = nextWide;
@@ -274,8 +296,8 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
         act = step.act;
         aim = step.aim ?? -4;
         speaking = Boolean(step.say) && clock - stepT0 < step.ms - 350;
-        // while someone types in the chat he simply waits where he is
-        const busy = box!.matches(":focus-within") && clock - stepT0 > step.ms * 0.5;
+        // while someone is typing (not merely focused — on phones the field keeps focus) he waits
+        const busy = performance.now() - lastTyped < 2500 && clock - stepT0 > step.ms * 0.5;
         if (!busy && clock - stepT0 >= step.ms) next();
       }
 
@@ -391,10 +413,8 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
       r.glow.current?.setAttribute("opacity", (0.45 + 0.2 * Math.sin(clock / 160)).toFixed(2));
     }
 
-    const ro = new ResizeObserver(() => {
-      W = 0;
-      layout();
-    });
+    const ro = new ResizeObserver(() => layout());
+    box.addEventListener("input", onType);
     ro.observe(box);
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
@@ -422,6 +442,7 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
         io.disconnect();
         window.removeEventListener("load", relayout);
         window.clearTimeout(late);
+        box.removeEventListener("input", onType);
       };
     }
     host.style.opacity = "1";
@@ -432,6 +453,7 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
       io.disconnect();
       window.removeEventListener("load", relayout);
       window.clearTimeout(late);
+      box.removeEventListener("input", onType);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
