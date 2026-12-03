@@ -194,6 +194,7 @@ export const zhDict: Dictionary = {
     priceDate: (d) => `价格表日期：${d}。`,
   },
   gallery: {
+    showMore: (n: number) => `查看更多照片（${n}）`,
     title: "图库",
     intro: "我们项目的室内、泳池、露台与花园。开发商效果图仅供参考。",
     outro: "价格、户型与费用见各项目页面。",

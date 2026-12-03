@@ -199,6 +199,7 @@ export const de: Dictionary = {
     priceDate: (d) => `Preisliste vom ${d}. `,
   },
   gallery: {
+    showMore: (n: number) => `Weitere Fotos anzeigen (${n})`,
     title: "Galerie",
     intro: "Innenräume, Pools, Terrassen und Gärten unserer Projekte. Die Visualisierungen der Bauträger dienen nur der Veranschaulichung.",
     outro: "Preise, Grundrisse und Kosten finden Sie auf den Seiten der einzelnen Projekte.",

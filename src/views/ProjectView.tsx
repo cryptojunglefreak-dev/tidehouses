@@ -1,4 +1,5 @@
 import { GalleryCarousel } from "@/components/gallery/GalleryCarousel";
+import { GalleryFeed } from "@/components/gallery/GalleryFeed";
 import { MobileActionBar, PrefillButton, ShareButton } from "@/components/projects/EnquiryActions";
 import { MapEmbed } from "@/components/projects/MapEmbed";
 import { ProjectLocalNav } from "@/components/projects/ProjectLocalNav";
@@ -146,7 +147,9 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
             <p className="type-lead mt-4 text-white/70">{t.project.galleryIntro(gallery.length)}</p>
           </div>
         </div>
-        <GalleryCarousel items={gallery} tone="dark" className="mt-12" />
+        {/* phones: a vertical feed of posts; larger screens: the drifting strip */}
+        <GalleryFeed items={gallery} projectName={project.name} projectSlug={project.slug} location={project.location.label} className="mt-10 md:hidden" />
+        <GalleryCarousel items={gallery} tone="dark" className="mt-12 hidden md:block" />
       </section>
 
       {/* Layouts & prices */}
