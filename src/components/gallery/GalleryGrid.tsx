@@ -34,7 +34,7 @@ export function GalleryGrid({ items, projectName, location, className }: {
         <div className="flex items-center gap-4 border-b border-white/10 pb-6">
           <span className="rounded-full bg-[conic-gradient(from_200deg,#2aa6b4,#f6d7a4,#127083,#2aa6b4)] p-[3px]">
             <span className="block rounded-full bg-ocean p-[3px]">
-              <Image src="/brand/tidehouses-mark.svg" alt="" width={52} height={52} className="block h-[52px] w-[52px] rounded-full" />
+              <Image src="/brand/kohvilla-mark.svg" alt="" width={52} height={52} className="block h-[52px] w-[52px] rounded-full" />
             </span>
           </span>
           <div className="min-w-0 flex-1">

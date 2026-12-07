@@ -1,5 +1,5 @@
 /**
- * Tidehouses Agent — instructions and context for the language model.
+ * Koh Villa Agent — instructions and context for the language model.
  *
  * The model is not fine-tuned. Each question is answered from these instructions plus
  * the current offer database, so new offers and price changes work immediately.
@@ -11,7 +11,7 @@ import { exchangeRates } from "@/content/rates.generated";
 import type { Project } from "@/types/project";
 import { optionsOf, type MatchOutcome } from "./match";
 
-export const AGENT_NAME = "Tidehouses Agent";
+export const AGENT_NAME = "Koh Villa Agent";
 
 const RULES = `Jesteś ${AGENT_NAME} — doradcą biura nieruchomości ${siteConfig.name}, które sprzedaje wille i apartamenty w Tajlandii, przede wszystkim na Koh Samui.
 

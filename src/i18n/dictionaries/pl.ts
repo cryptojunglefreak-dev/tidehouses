@@ -76,7 +76,7 @@ export const pl = {
     priceOnRequest: "Cena na zapytanie",
     priceAnyOwnership: "Cena (freehold lub leasehold)",
     or: " lub ",
-    whatsappHello: "Dzień dobry, piszę ze strony Tidehouses.",
+    whatsappHello: "Dzień dobry, piszę ze strony Koh Villa.",
     interestedIn: (name: string) => `Dzień dobry, interesuje mnie ${name}.`,
     investments: (n: number) => (n === 1 ? "1 inwestycja" : `${n} ${few(n) ? "inwestycje" : "inwestycji"}`),
     houses: (n: number) => (n === 1 ? "1 dom" : `${n} ${few(n) ? "domy" : "domów"}`),
@@ -340,7 +340,7 @@ export const pl = {
     ],
   },
   agent: {
-    name: "Tidehouses Agent",
+    name: "Koh Villa Agent",
     status: "Doradca AI",
     greeting: "Czego szukasz? Napisz budżet, okolicę albo widok.",
     restart: "Od nowa",
@@ -382,7 +382,7 @@ export const pl = {
     msgArea: (a: string) => `Najbardziej interesuje mnie ${a}.`,
     msgAnyArea: "Lokalizacja jest dla mnie otwarta — poradź, która okolica do mnie pasuje.",
     msgBedrooms: (n: number) => `Potrzebuję co najmniej ${n === 1 ? "1 sypialni" : `${n} sypialni`}.`,
-    askMessage: (name: string) => `Dzień dobry, Tidehouses Agent polecił mi ${name}. Proszę o aktualną dostępność i szczegóły.`,
+    askMessage: (name: string) => `Dzień dobry, Koh Villa Agent polecił mi ${name}. Proszę o aktualną dostępność i szczegóły.`,
   },
   api: {
     json: "Nieprawidłowe dane formularza.",

@@ -1,5 +1,5 @@
 /**
- * Tidehouses Agent — what the client is looking for.
+ * Koh Villa Agent — what the client is looking for.
  * No project data here, so the chat can import it without loading the whole catalog.
  */
 import type { Locale } from "@/i18n/config";

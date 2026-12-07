@@ -62,7 +62,7 @@ export function GalleryFeed({ items, projectName, projectSlug, location, classNa
             <header className="flex items-center gap-3 px-3.5 py-3">
               <span className="rounded-full bg-[conic-gradient(from_200deg,#2aa6b4,#f6d7a4,#127083,#2aa6b4)] p-[2px]">
                 <span className="block rounded-full bg-ocean p-[2px]">
-                  <Image src="/brand/tidehouses-mark.svg" alt="" width={30} height={30} className="block h-[30px] w-[30px] rounded-full" />
+                  <Image src="/brand/kohvilla-mark.svg" alt="" width={30} height={30} className="block h-[30px] w-[30px] rounded-full" />
                 </span>
               </span>
               <span className="min-w-0 flex-1 leading-tight">

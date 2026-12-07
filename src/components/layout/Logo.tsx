@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 
-/** Tidehouses mark: roof over the tide, sun in the corner. Same drawing as public/brand/tidehouses-mark.svg. */
+/** Koh Villa mark: roof over the tide, sun in the corner. Same drawing as public/brand/kohvilla-mark.svg. */
 export function LogoMark({ size = 28, className, idSuffix = "a" }: { size?: number; className?: string; idSuffix?: string }) {
   const gid = `th-grad-${idSuffix}`;
   return (
@@ -43,7 +43,7 @@ export function Logo({
       className={cn("inline-flex items-center gap-2.5 whitespace-nowrap", tone === "dark" ? "text-ink" : "text-white", className)}
     >
       <LogoMark size={size === "lg" ? 40 : 30} idSuffix={id} />
-      <span className={cn("font-[600] tracking-[-0.035em]", size === "lg" ? "text-[1.75rem]" : "text-[1.3125rem]")}>Tidehouses</span>
+      <span className={cn("font-[600] tracking-[-0.035em]", size === "lg" ? "text-[1.75rem]" : "text-[1.3125rem]")}>Koh Villa</span>
       <span className="sr-only">— {homeLabel}</span>
     </Link>
   );

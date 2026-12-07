@@ -76,7 +76,7 @@ export const thDict: Dictionary = {
     priceOnRequest: "สอบถามราคา",
     priceAnyOwnership: "ราคา (ฟรีโฮลด์หรือลีสโฮลด์)",
     or: " หรือ ",
-    whatsappHello: "สวัสดีครับ/ค่ะ ติดต่อจากเว็บไซต์ Tidehouses",
+    whatsappHello: "สวัสดีครับ/ค่ะ ติดต่อจากเว็บไซต์ Koh Villa",
     interestedIn: (name) => `สวัสดีครับ/ค่ะ สนใจโครงการ ${name}`,
     investments: (n) => `${n} โครงการ`,
     houses: (n) => `${n} หลัง`,
@@ -337,7 +337,7 @@ export const thDict: Dictionary = {
     ],
   },
   agent: {
-    name: "Tidehouses Agent",
+    name: "Koh Villa Agent",
     status: "ที่ปรึกษา AI",
     greeting: "กำลังมองหาอะไรอยู่? บอกงบ ทำเล หรือวิวที่ต้องการ",
     restart: "เริ่มใหม่",
@@ -379,7 +379,7 @@ export const thDict: Dictionary = {
     msgArea: (a) => `สนใจ${a}มากที่สุด`,
     msgAnyArea: "ทำเลไหนก็ได้ — ย่านไหนเหมาะกับฉัน?",
     msgBedrooms: (n) => `ต้องการอย่างน้อย ${n} ห้องนอน`,
-    askMessage: (name) => `สวัสดีครับ/ค่ะ Tidehouses Agent แนะนำ ${name} ขอข้อมูลห้องว่างและรายละเอียดล่าสุดด้วย`,
+    askMessage: (name) => `สวัสดีครับ/ค่ะ Koh Villa Agent แนะนำ ${name} ขอข้อมูลห้องว่างและรายละเอียดล่าสุดด้วย`,
   },
   api: {
     json: "ข้อมูลแบบฟอร์มไม่ถูกต้อง",

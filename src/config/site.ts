@@ -4,12 +4,12 @@
  * the UI hides anything that is empty.
  */
 export const siteConfig = {
-  name: "Tidehouses",
-  domain: "tidehouses.com",
+  name: "Koh Villa",
+  domain: "kohvilla.com",
   tagline: "Wille i apartamenty na tajskich wyspach",
   description:
     "Wille z prywatnym basenem i apartamenty na tajskich wyspach, przede wszystkim na Koh Samui. Ceny w THB i PLN, cenniki, koszty i harmonogramy płatności. Freehold i leasehold.",
-  url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://tidehouses.com").replace(/\/$/, ""),
+  url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://kohvilla.com").replace(/\/$/, ""),
   locale: "pl_PL",
   contact: {
     email: "info@domywtajlandii.pl",

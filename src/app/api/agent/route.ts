@@ -4,7 +4,7 @@ import { localAnswer, matchEvent, sanitizeRequest, type AgentEvent } from "@/lib
 import { basicReply } from "@/lib/agent/match";
 
 /**
- * Tidehouses Agent.
+ * Koh Villa Agent.
  * Works with any OpenAI-compatible chat API. Default: Groq free tier (no card needed).
  *   AGENT_API_KEY   — required to use the model (without it the agent answers from the matcher only)
  *   AGENT_API_BASE  — default https://api.groq.com/openai/v1

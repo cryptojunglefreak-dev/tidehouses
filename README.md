@@ -1,4 +1,4 @@
-# Tidehouses — strona inwestycji na Koh Samui
+# Koh Villa — strona inwestycji na Koh Samui
 
 Strona sprzedażowa czterech inwestycji zbudowana na podstawie prezentacji PDF:
 
@@ -23,15 +23,15 @@ Wszystkie dane, ceny i zdjęcia pochodzą z tych materiałów — szczegóły, l
 
 ## Marka
 
-Nazwa **Tidehouses**, znak: dach nad falami i słońce, w formie ikony aplikacji.
+Nazwa **Koh Villa**, znak: dach nad falami i słońce, w formie ikony aplikacji.
 
-- `public/brand/tidehouses-logo.svg` — logo poziome (ciemny tekst), `tidehouses-logo-white.svg` — na ciemne tło
-- `public/brand/tidehouses-logo-stacked.svg` / `-stacked-white.svg` — logo pionowe (znak nad napisem)
-- `public/brand/tidehouses-mark.svg` — sam znak (favicon, awatar w social media)
+- `public/brand/kohvilla-logo.svg` — logo poziome (ciemny tekst), `kohvilla-logo-white.svg` — na ciemne tło
+- `public/brand/kohvilla-logo-stacked.svg` / `-stacked-white.svg` — logo pionowe (znak nad napisem)
+- `public/brand/kohvilla-mark.svg` — sam znak (favicon, awatar w social media)
 - `public/brand/png/` — te same wersje w PNG z przezroczystym tłem (np. do filmów na Instagram)
 - W kodzie: `components/layout/Logo.tsx`
 
-Przed publikacją sprawdź dostępność domeny i znaku towarowego „Tidehouses” w swoich krajach.
+Przed publikacją sprawdź dostępność domeny i znaku towarowego „Koh Villa” w swoich krajach.
 
 ## Uruchomienie
 
@@ -52,7 +52,7 @@ src/
     en/                     wersja angielska: /en, /en/projects, /en/locations, /en/how-to-buy…
     de/                     wersja niemiecka: /de, /de/projekte, /de/lagen, /de/kaufen…
     api/enquiry/route.ts    obsługa formularza (walidacja, antyspam, wysyłka)
-    api/agent/route.ts      Tidehouses Agent
+    api/agent/route.ts      Koh Villa Agent
     sitemap.ts robots.ts    SEO
   components/
     layout/                 nagłówek, menu mobilne, stopka, przycisk WhatsApp
@@ -110,14 +110,14 @@ W trybie deweloperskim, bez konfiguracji, zapytania trafiają do pliku `.data/en
 Formularz obsługuje trzy cele: prośbę o informacje, umówienie prezentacji (wymaga telefonu) i prośbę o rzuty.
 Przyciski „Zapytaj” przy lokalach w cenniku i w panelu projektu wypełniają formularz automatycznie.
 
-## Tidehouses Agent (czat AI w nagłówku strony głównej)
+## Koh Villa Agent (czat AI w nagłówku strony głównej)
 
 Okno czatu pod tytułem strony głównej z przyciskami: budżet, lokalizacja, widok na morze, widok na basen, sypialnie, freehold.
 
 Jak działa:
 1. `src/lib/agent/filters.ts` odczytuje kryteria z przycisków i z wpisanego tekstu (np. „do 8 mln”, „600 tys. zł”, „Lamai”, „widok na morze”, „3 sypialnie”).
 2. `src/lib/agent/match.ts` przeszukuje bazę ofert (`src/content/pl/projects.ts`, cenniki lokali) i układa ranking. Karty ofert pod odpowiedzią pochodzą zawsze z tej wyszukiwarki, nie z modelu.
-3. `src/app/api/agent/route.ts` wysyła do modelu językowego instrukcje „Tidehouses Agent” (`src/lib/agent/prompt.ts`) razem z danymi pasujących ofert. Model pisze odpowiedź tylko na ich podstawie — nie zna innych ofert i ma zakaz wymyślania cen czy widoków.
+3. `src/app/api/agent/route.ts` wysyła do modelu językowego instrukcje „Koh Villa Agent” (`src/lib/agent/prompt.ts`) razem z danymi pasujących ofert. Model pisze odpowiedź tylko na ich podstawie — nie zna innych ofert i ma zakaz wymyślania cen czy widoków.
 
 Model nie jest dotrenowywany: wiedza o ofertach jest dołączana do każdego pytania. Dzięki temu nowa oferta dodana do `projects.ts` jest od razu znana agentowi, bez żadnego treningu.
 
@@ -165,7 +165,7 @@ Strona działa w siedmiu językach: polskim, angielskim, niemieckim, rosyjskim, 
 
 - [ ] Kanał dostarczania formularza (Resend lub webhook) — patrz wyżej
 - [ ] Dane administratora danych w `siteConfig.legal` + przegląd polityki prywatności przez prawnika
-- [ ] Domena dla marki Tidehouses (`NEXT_PUBLIC_SITE_URL`, `siteConfig.domain`) i ewentualnie nowy adres e-mail
+- [ ] Domena dla marki Koh Villa (`NEXT_PUBLIC_SITE_URL`, `siteConfig.domain`) i ewentualnie nowy adres e-mail
 - [ ] Linki do social media w `siteConfig.social`
 - [ ] Potwierdzenie z deweloperami punktów z notatek w `docs/` (lokalnie) (m.in. lokalizacja Lamai Bali Villas / projekt 304)
 - [ ] Czyste wizualizacje Maenam Pool Villas — obecne mają w rogu logo dewelopera „The Serenity Escape”

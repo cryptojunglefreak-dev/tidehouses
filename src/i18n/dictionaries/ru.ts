@@ -84,7 +84,7 @@ export const ruDict: Dictionary = {
     priceOnRequest: "Цена по запросу",
     priceAnyOwnership: "Цена (фрихолд или лизхолд)",
     or: " или ",
-    whatsappHello: "Здравствуйте, пишу с сайта Tidehouses.",
+    whatsappHello: "Здравствуйте, пишу с сайта Koh Villa.",
     interestedIn: (name) => `Здравствуйте, меня интересует ${name}.`,
     investments: (n) => ru(n, "объект", "объекта", "объектов"),
     houses: (n) => ru(n, "дом", "дома", "домов"),
@@ -346,7 +346,7 @@ export const ruDict: Dictionary = {
     ],
   },
   agent: {
-    name: "Tidehouses Agent",
+    name: "Koh Villa Agent",
     status: "ИИ-консультант",
     greeting: "Что вы ищете? Напишите бюджет, район или вид.",
     restart: "Начать заново",
@@ -388,7 +388,7 @@ export const ruDict: Dictionary = {
     msgArea: (a) => `Больше всего интересует ${a}.`,
     msgAnyArea: "Район не принципиален — какой мне подойдёт?",
     msgBedrooms: (n) => `Нужно минимум ${ru(n, "спальня", "спальни", "спален")}.`,
-    askMessage: (name) => `Здравствуйте, Tidehouses Agent порекомендовал мне ${name}. Пришлите, пожалуйста, актуальное наличие и подробности.`,
+    askMessage: (name) => `Здравствуйте, Koh Villa Agent порекомендовал мне ${name}. Пришлите, пожалуйста, актуальное наличие и подробности.`,
   },
   api: {
     json: "Некорректные данные формы.",

@@ -75,7 +75,7 @@ export const zhDict: Dictionary = {
     priceOnRequest: "价格请咨询",
     priceAnyOwnership: "价格（永久产权或租赁产权）",
     or: "或",
-    whatsappHello: "您好，我是从 Tidehouses 网站联系您的。",
+    whatsappHello: "您好，我是从 Koh Villa 网站联系您的。",
     interestedIn: (name) => `您好，我对 ${name} 感兴趣。`,
     investments: (n) => `${n} 个项目`,
     houses: (n) => `${n} 套`,
@@ -336,7 +336,7 @@ export const zhDict: Dictionary = {
     ],
   },
   agent: {
-    name: "Tidehouses Agent",
+    name: "Koh Villa Agent",
     status: "AI 顾问",
     greeting: "您在找什么样的房子？告诉我预算、区域或景观。",
     restart: "重新开始",
@@ -378,7 +378,7 @@ export const zhDict: Dictionary = {
     msgArea: (a) => `我最感兴趣的是 ${a}。`,
     msgAnyArea: "区域不限 — 哪个区域适合我？",
     msgBedrooms: (n) => `至少需要 ${n} 间卧室。`,
-    askMessage: (name) => `您好，Tidehouses Agent 向我推荐了 ${name}。请发送最新房源与详情。`,
+    askMessage: (name) => `您好，Koh Villa Agent 向我推荐了 ${name}。请发送最新房源与详情。`,
   },
   api: {
     json: "表单数据无效。",

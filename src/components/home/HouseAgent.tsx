@@ -3,11 +3,11 @@
 import { useEffect, useId, useRef } from "react";
 
 /**
- * "Mr. Tidehouses" — a small agent in a white palm-print shirt whose head is our logo mark
+ * "Mr. Koh Villa" — a small agent in a white palm-print shirt whose head is our logo mark
  * (the roof sits on top like a hat). The face is just two eyes and one line of a mouth that moves
  * between a calm and a smiling expression.
  *
- * He walks around the Tidehouses Agent chat: in front of it he is bigger, behind it smaller
+ * He walks around the Koh Villa Agent chat: in front of it he is bigger, behind it smaller
  * (and hidden by the glass). Now and then he stops to point at the chat, thinks (little thought
  * clouds rise) and gets an idea (a light bulb lights up above him). On narrow screens he walks
  * along the top edge of the chat instead.

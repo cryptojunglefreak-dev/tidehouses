@@ -78,7 +78,7 @@ export const heDict: Dictionary = {
     priceOnRequest: "מחיר לפי בקשה",
     priceAnyOwnership: "מחיר (Freehold או Leasehold)",
     or: " או ",
-    whatsappHello: "שלום, אני פונה מאתר Tidehouses.",
+    whatsappHello: "שלום, אני פונה מאתר Koh Villa.",
     interestedIn: (name) => `שלום, אני מתעניין/ת ב-${name}.`,
     investments: (n) => plural(n, "נכס אחד", "נכסים"),
     houses: (n) => plural(n, "בית אחד", "בתים"),
@@ -339,7 +339,7 @@ export const heDict: Dictionary = {
     ],
   },
   agent: {
-    name: "Tidehouses Agent",
+    name: "Koh Villa Agent",
     status: "יועץ AI",
     greeting: "מה אתם מחפשים? כתבו תקציב, אזור או נוף.",
     restart: "מההתחלה",
@@ -381,7 +381,7 @@ export const heDict: Dictionary = {
     msgArea: (a) => `הכי מעניין אותי ${a}.`,
     msgAnyArea: "אני גמיש/ה באזור — איזה אזור יתאים לי?",
     msgBedrooms: (n) => `אני צריך/ה לפחות ${n === 1 ? "חדר שינה 1" : `${n} חדרי שינה`}.`,
-    askMessage: (name) => `שלום, Tidehouses Agent המליץ לי על ${name}. אשמח לזמינות ולפרטים עדכניים.`,
+    askMessage: (name) => `שלום, Koh Villa Agent המליץ לי על ${name}. אשמח לזמינות ולפרטים עדכניים.`,
   },
   api: {
     json: "נתוני טופס לא תקינים.",

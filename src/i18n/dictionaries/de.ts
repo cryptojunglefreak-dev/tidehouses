@@ -79,7 +79,7 @@ export const de: Dictionary = {
     priceOnRequest: "Preis auf Anfrage",
     priceAnyOwnership: "Preis (Freehold oder Leasehold)",
     or: " oder ",
-    whatsappHello: "Guten Tag, ich schreibe von der Tidehouses-Website.",
+    whatsappHello: "Guten Tag, ich schreibe von der Koh-Villa-Website.",
     interestedIn: (name) => `Guten Tag, ich interessiere mich für ${name}.`,
     investments: (n) => plural(n, "Immobilie", "Immobilien"),
     houses: (n) => plural(n, "Haus", "Häuser"),
@@ -342,7 +342,7 @@ export const de: Dictionary = {
     ],
   },
   agent: {
-    name: "Tidehouses Agent",
+    name: "Koh Villa Agent",
     status: "KI-Berater",
     greeting: "Was suchen Sie? Nennen Sie Budget, Gegend oder Ausblick.",
     restart: "Neu starten",
@@ -384,7 +384,7 @@ export const de: Dictionary = {
     msgArea: (a) => `Am meisten interessiert mich ${a}.`,
     msgAnyArea: "Bei der Lage bin ich offen — welche Gegend passt zu mir?",
     msgBedrooms: (n) => `Ich brauche mindestens ${n === 1 ? "1 Schlafzimmer" : `${n} Schlafzimmer`}.`,
-    askMessage: (name) => `Guten Tag, Tidehouses Agent hat mir ${name} empfohlen. Bitte senden Sie mir die aktuelle Verfügbarkeit und Details.`,
+    askMessage: (name) => `Guten Tag, Koh Villa Agent hat mir ${name} empfohlen. Bitte senden Sie mir die aktuelle Verfügbarkeit und Details.`,
   },
   api: {
     json: "Ungültige Formulardaten.",

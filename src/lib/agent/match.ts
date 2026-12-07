@@ -1,5 +1,5 @@
 /**
- * Tidehouses Agent — offer matching.
+ * Koh Villa Agent — offer matching.
  *
  * Pure TypeScript (runs on the server and in the browser). Builds a flat list of buyable options
  * from the project database (every unit from a price list, otherwise every layout × ownership),
