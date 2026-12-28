@@ -28,6 +28,7 @@ export const de: GuideText = {
     next: "Nächster Ort",
     offers: "Angebote in der Nähe",
     nearbyTitle: "Sehenswertes in der Nähe",
+    photo: "Foto",
     fullGuide: "Der ganze Inselführer",
   },
   practicalTitle: "Bevor Sie fliegen",
@@ -63,6 +64,9 @@ export const de: GuideText = {
   companion: {
     label: "Ihr Immobilienberater",
     hide: "Berater ausblenden",
+    ask: "Fragen Sie mich",
+    chatHello: "Hallo! Was möchten Sie wissen? Ich helfe bei der Wahl einer Villa oder Gegend und erzähle Ihnen von der Insel.",
+    closeChat: "Chat schließen",
     home: {
       projects: [
         "Jede Karte ist ein eigenes Projekt. Fahren Sie darüber, dann sehen Sie Preis ab und Gegend.",

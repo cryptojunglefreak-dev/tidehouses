@@ -28,6 +28,7 @@ export const pl: GuideText = {
     next: "Następne miejsce",
     offers: "Zobacz oferty w okolicy",
     nearbyTitle: "Co warto znać w okolicy",
+    photo: "Fot.",
     fullGuide: "Cały przewodnik po wyspie",
   },
   practicalTitle: "Zanim przylecisz",
@@ -67,6 +68,9 @@ export const pl: GuideText = {
   companion: {
     label: "Twój agent nieruchomości",
     hide: "Ukryj agenta",
+    ask: "Zapytaj mnie",
+    chatHello: "Cześć! O co chcesz zapytać? Pomogę wybrać willę albo okolicę i opowiem o wyspie.",
+    closeChat: "Zamknij czat",
     home: {
       projects: [
         "Każda karta to osobna inwestycja. Najedź na nią, a zobaczysz cenę od i okolicę.",

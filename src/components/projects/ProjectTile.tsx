@@ -21,6 +21,8 @@ export function ProjectTile({ project, headingLevel: H = "h3", className }: { pr
 
   return (
     <article
+      data-guide-tip={`${project.name}: ${project.tagline}`}
+      data-guide-page={`Oferta: ${project.name} (${project.area})`}
       style={themeStyle(project)}
       className={cn("relative flex flex-col overflow-hidden rounded-[var(--radius-tile)] bg-[var(--p-bg)] text-center text-[var(--p-deep)]", className)}
     >

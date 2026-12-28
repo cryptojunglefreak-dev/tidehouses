@@ -10,6 +10,8 @@ import { formatThb, formatLocalApprox, localCurrency, ratesDate } from "@/lib/fo
 import { exchangeRates } from "@/content/rates.generated";
 import type { Project } from "@/types/project";
 import { optionsOf, type MatchOutcome } from "./match";
+import { getGuide } from "@/content/guide";
+import { guidePlaces, minutesFromAirport, nearestAreas } from "@/content/guide/places";
 
 export const AGENT_NAME = "Koh Villa Agent";
 
@@ -27,6 +29,17 @@ Zasady:
 7. Odpowiadaj w języku klienta (domyślnie po polsku), uprzejmie i rzeczowo, bez wykrzykników i bez marketingowych przesadzeń.
 8. Nie proś o dane osobowe w czacie. Gdy klient jest zainteresowany konkretną ofertą, zaproponuj przycisk „Zapytaj” na karcie oferty albo WhatsApp ${siteConfig.contact.phoneDisplay}.
 9. Wszystkie zdjęcia to wizualizacje deweloperów; dostępność i ceny potwierdzamy przed zakupem.`;
+
+/** The island guide, condensed for the model (Polish source texts). */
+function islandBlock(): string {
+  const g = getGuide("pl");
+  const places = guidePlaces.map((p) => {
+    const t = g.places[p.id];
+    const reach = p.byBoat ? ` Dojazd: ${t.reach ?? ""}` : ` Z lotniska ok. ${minutesFromAirport(p)} min; najbliżej: ${nearestAreas(p, 2).map((n) => `${n.area} ok. ${n.min} min`).join(", ")}.`;
+    return `- ${t.name}: ${t.what} ${t.why}${t.tip ? ` ${t.tip}` : ""}${reach}`;
+  });
+  return [...g.practical.map((x) => `- ${x.title}: ${x.text}`), ...places].join("\n");
+}
 
 function projectBlock(p: Project): string {
   const opts = optionsOf(p);
@@ -82,7 +95,7 @@ const pageLanguage = {
   zh: "chiński uproszczony (简体中文)",
 } as const;
 
-export function buildSystemPrompt(outcome: MatchOutcome): string {
+export function buildSystemPrompt(outcome: MatchOutcome, page?: string): string {
   const projects = getProjects(outcome.lang);
   // With dozens of offers, send the shortlist in full and the rest as one line each.
   const shortlist = (outcome.exact.length ? outcome.exact : outcome.near).slice(0, 5).map((r) => r.project);
@@ -100,15 +113,18 @@ export function buildSystemPrompt(outcome: MatchOutcome): string {
       ].join("\n")
     : "Klient nie podał jeszcze konkretnych kryteriów.";
 
-  const langNote = `\n10. Klient korzysta z wersji strony: ${pageLanguage[outcome.lang]}. Odpowiadaj w języku, w którym pisze klient; jeśli nie da się go rozpoznać — w języku tej wersji strony.`;
+  const langNote = `\n10. Klient korzysta z wersji strony: ${pageLanguage[outcome.lang]}. Odpowiadaj w języku, w którym pisze klient; jeśli nie da się go rozpoznać — w języku tej wersji strony.\n11. O wyspie (plaże, świątynie, targi, wycieczki, dojazd, pogoda) mów na podstawie sekcji WYSPA. Czasy dojazdu są orientacyjne — zawsze pisz „ok.”. Czego tam nie ma, nie zgaduj.`;
   const cur = localCurrency[outcome.lang];
   const rate = cur ? `\n\n## KURS\n1 THB ≈ ${exchangeRates.perThb[cur]} ${cur} (kurs z ${ratesDate("pl")}). Przykład: 1 000 000 THB to ${formatLocalApprox(1_000_000, outcome.lang)}.` : "\n\n## KURS\nPodawaj ceny tylko w THB.";
   return `${RULES}${langNote}${rate}
 
-## DOPASOWANIE SYSTEMU
+${page ? `## KONTEKST\nKlient ogląda teraz na stronie: ${page}. Jeśli pytanie dotyczy „tego” miejsca lub oferty, chodzi o to.\n\n` : ""}## DOPASOWANIE SYSTEMU
 ${ranking}
 
 ## OFERTY (pełne dane)
 ${(shortlist.length ? shortlist : projects).map(projectBlock).join("\n\n")}
-${restLines.length && shortlist.length ? `\n## POZOSTAŁE OFERTY (skrót)\n${restLines.join("\n")}` : ""}`;
+${restLines.length && shortlist.length ? `\n## POZOSTAŁE OFERTY (skrót)\n${restLines.join("\n")}` : ""}
+
+## WYSPA
+${islandBlock()}`;
 }

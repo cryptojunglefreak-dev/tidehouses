@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { islandMap, project } from "@/content/geo/islands";
@@ -148,6 +149,7 @@ export function IslandGuide({
             <button
               type="button"
               onClick={() => choose(i.id, { reveal: true })}
+              data-guide-tip={i.say}
               aria-current={i.id === current.id ? "true" : undefined}
               className={cn(
                 "h-8 rounded-full px-3 text-[0.8125rem] transition-colors",
@@ -227,6 +229,7 @@ export function IslandGuide({
                   tabIndex={0}
                   aria-label={i.name}
                   aria-pressed={on}
+                  data-guide-tip={i.say}
                   onClick={() => choose(i.id, { reveal: true })}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -299,9 +302,37 @@ export function IslandGuide({
         {/* the chosen place */}
         <article
           ref={card}
+          data-guide-page={`Przewodnik po wyspie: ${current.name}`}
           aria-live="polite"
           className="rounded-[var(--radius-tile)] bg-paper p-6 ring-1 ring-ink/[0.06] sm:p-8 lg:sticky lg:top-28 lg:col-span-5"
         >
+          {current.photo && (
+            <figure className="-mx-6 -mt-6 mb-6 sm:-mx-8 sm:-mt-8">
+              <div className="relative aspect-[16/10] overflow-hidden rounded-t-[var(--radius-tile)] bg-stone-100">
+                <Image
+                  key={current.id}
+                  src={current.photo.src}
+                  alt={current.name}
+                  fill
+                  sizes="(min-width:1024px) 34vw, 100vw"
+                  placeholder="blur"
+                  blurDataURL={current.photo.blurDataURL}
+                  className="object-cover"
+                />
+              </div>
+              <figcaption className="px-6 pt-2 text-[0.6875rem] text-muted sm:px-8">
+                {ui.labels.photo}{" "}
+                <a href={current.photo.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
+                  {current.photo.author}
+                </a>
+                ,{" "}
+                <a href={current.photo.licenseUrl} target="_blank" rel="noopener noreferrer license" className="underline-offset-2 hover:underline">
+                  {current.photo.license}
+                </a>
+                , Wikimedia Commons
+              </figcaption>
+            </figure>
+          )}
           <p className="flex items-center gap-2 text-[0.8125rem] font-[560] text-muted">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: categoryColor[current.cat] }} />
             {ui.categories[current.cat]}

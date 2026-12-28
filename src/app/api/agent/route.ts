@@ -2,6 +2,7 @@ import { getDictionary } from "@/i18n";
 import { buildSystemPrompt } from "@/lib/agent/prompt";
 import { localAnswer, matchEvent, sanitizeRequest, type AgentEvent } from "@/lib/agent/protocol";
 import { basicReply } from "@/lib/agent/match";
+import { guideAnswer } from "@/content/guide";
 
 /**
  * Koh Villa Agent.
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
             temperature: 0.4,
             max_tokens: 700,
             ...(MODEL.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
-            messages: [{ role: "system", content: buildSystemPrompt(outcome) }, ...req.messages],
+            messages: [{ role: "system", content: buildSystemPrompt(outcome, req.page) }, ...req.messages],
           }),
         });
         if (!res.ok || !res.body) throw new Error(`model_http_${res.status}`);
@@ -114,7 +115,7 @@ export async function POST(request: Request) {
         controller.enqueue(line({ type: "done", mode: "ai" }));
       } catch (err) {
         console.error("[agent]", err instanceof Error ? err.message : err);
-        if (!wrote) controller.enqueue(line({ type: "delta", text: basicReply(outcome, last) }));
+        if (!wrote) controller.enqueue(line({ type: "delta", text: guideAnswer(last, req.lang ?? "pl", req.page) ?? basicReply(outcome, last) }));
         controller.enqueue(line({ type: "done", mode: wrote ? "ai" : "basic" }));
       } finally {
         controller.close();

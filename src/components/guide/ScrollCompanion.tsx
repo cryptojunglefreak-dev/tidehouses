@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   AgentSvg,
   ANCHOR_X,
@@ -15,21 +15,41 @@ import {
   useAgentRig,
 } from "@/components/agent/figure";
 import { useRoutePath } from "@/lib/preview";
+import { MiniChat } from "./MiniChat";
 
 const HIDDEN_KEY = "kv-agent-hidden";
-const STRIDE = 34;
 
 /**
- * The same little agent as in the hero, following the reader down the page. When the hero chat
- * scrolls away he runs down to the bottom corner of the screen and shrinks. While the page scrolls
- * he runs alongside it; when it stops he turns to the content and says a tip about the section in
- * view. Tips come from the sections themselves (`data-guide-say`, a JSON array of strings), and the
- * island guide makes him talk about the place just chosen (`kv:guide-say` events).
+ * The same little agent as in the hero, keeping the visitor company on the rest of the page.
  *
- * One requestAnimationFrame loop writes transforms directly (no re-renders). He can be hidden for
- * the rest of the visit. With reduced motion he does not run; the bubble text appears at once.
+ * - With a mouse he strolls after the cursor and stops a little below it; when the cursor rests on
+ *   something, he says a line about it: a place in the island guide, an offer, a section.
+ *   Tips come from the page itself: `data-guide-tip` (one element) or `data-guide-say` (a section,
+ *   JSON array of lines).
+ * - On touch screens he stands in the bottom corner, jogs in place while the page scrolls and talks
+ *   about the section in view.
+ * - Clicking his speech bubble (or him) opens a small chat with the Koh Villa Agent.
+ *
+ * Movement is a damped "steering" walk with a dead zone, so he never jitters; one
+ * requestAnimationFrame loop writes transforms directly (no re-renders).
  */
-export function ScrollCompanion({ label, hide, generic }: { label: string; hide: string; generic: string[] }) {
+export function ScrollCompanion({
+  label,
+  hide,
+  ask: askLabel,
+  hello,
+  closeChat,
+  generic,
+  areas,
+}: {
+  label: string;
+  hide: string;
+  ask: string;
+  hello: string;
+  closeChat: string;
+  generic: string[];
+  areas: string[];
+}) {
   const r = useAgentRig();
   const uid = useId().replace(/:/g, "");
   const wrap = useRef<HTMLButtonElement>(null);
@@ -38,12 +58,16 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
   const sizer = useRef<HTMLSpanElement>(null);
   const tail = useRef<HTMLSpanElement>(null);
   const live = useRef<HTMLSpanElement>(null);
-  const closeBtn = useRef<HTMLButtonElement>(null);
   const [hidden, setHidden] = useState(false);
+  const [chat, setChat] = useState(false);
+  const chatRef = useRef(false);
+  chatRef.current = chat;
+  const [page, setPage] = useState<string>();
+  const [chatBottom, setChatBottom] = useState(16);
   const path = useRoutePath();
   const genericRef = useRef(generic);
   genericRef.current = generic;
-  const nextTip = useRef<() => void>(() => {});
+  const api = useRef({ nextTip: () => {}, context: (): string | undefined => undefined, bottom: (): number => 16 });
 
   useEffect(() => {
     try {
@@ -53,34 +77,51 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
     }
   }, []);
 
+  const openChat = useCallback(() => {
+    setPage(api.current.context());
+    setChatBottom(api.current.bottom());
+    setChat(true);
+  }, []);
+  const closeChatFn = useCallback(() => {
+    setChat(false);
+    wrap.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    setChat(false);
+  }, [path]);
+
   useEffect(() => {
     if (hidden) return;
     const host = wrap.current;
     const bub = bubble.current;
     if (!host || !bub) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mouse = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
     // --- layout
     let vw = window.innerWidth;
     let vh = window.innerHeight;
-    const restScale = () => (vw < 640 ? 0.27 : 0.34);
+    const scaleFor = () => (vw < 640 ? 0.27 : 0.34);
     const bottomGap = () => {
       // the offer pages' fixed action bar on phones (fixed elements have no offsetParent, so measure it)
       const bar = document.querySelector<HTMLElement>("[data-bottom-bar]");
       const h = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().height : 0;
-      return Math.max(14, h + 10) + (vw < 640 ? 4 : 10);
+      return Math.max(14, h + 10) + (vw < 640 ? 4 : 12);
     };
-    // always bottom-left: the WhatsApp button sits bottom-right in every language
-    const homeX = () => 30 + BASE_W * restScale() * 0.2;
+    const restSpot = () => ({ x: 34 + BASE_W * scaleFor() * 0.25, y: vh - bottomGap() });
+    const headerH = () => document.querySelector("header")?.getBoundingClientRect().bottom ?? 64;
 
     // --- state
     type Mode = "off" | "enter" | "on" | "leave";
     let mode: Mode = "off";
     let modeT = 0;
-    const pos = { x: homeX(), y: -120, s: 0.55 };
+    const pos = { ...restSpot(), s: scaleFor() };
     let from = { ...pos };
-    let run = 0; // px the agent has run along the bottom edge
+    const vel = { x: 0, y: 0 };
+    let walking = false;
     let facing = 1;
+    let faceHoldUntil = 0;
     let phase = 0;
     let amp = 0;
     let lean = 0;
@@ -95,9 +136,17 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
     let last = performance.now();
     let raf = 0;
     let lastScrollY = window.scrollY;
-    let scrollV = 0; // px/s, smoothed
+    let scrollV = 0;
     let lastScrollAt = -1e9;
     let opacity = 0;
+
+    // pointer
+    let px = -1;
+    let py = -1;
+    let pointerAt = -1e9;
+    let pointerMovedAt = -1e9;
+    let pointerInside = false;
+    let overUs = false;
 
     // speech
     let say = 0;
@@ -108,8 +157,12 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
     let pendingAt = 0;
     let hover = false;
     let sectionEl: Element | null = null;
+    let tipEl: Element | null = null;
+    let lastKey: Element | null = null;
+    let lastKeyAt = -1e9;
     const seen = new WeakMap<Element, number>();
     let lastTipAt = -1e9;
+    let target = { ...pos };
 
     const parseTips = (el: Element | null): string[] => {
       if (!el) return [];
@@ -122,15 +175,15 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
     };
 
     function speak(text: string, urgent = false) {
-      if (!text) return;
-      if (mode !== "on" || (!urgent && clock - lastScrollAt < 450)) {
+      if (!text || chatRef.current) return;
+      if (mode !== "on" || (!urgent && (walking || clock - lastScrollAt < 450))) {
         pendingText = text;
         pendingAt = clock;
         return;
       }
       sayText = text;
       sayStart = clock;
-      sayUntil = clock + Math.max(5200, 2400 + text.length * 55);
+      sayUntil = clock + Math.max(5600, 2600 + text.length * 60);
       lastTipAt = clock;
       bulbStart = clock;
       if (sizer.current) sizer.current.textContent = text;
@@ -138,7 +191,7 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
       if (live.current) live.current.textContent = text;
     }
 
-    function tipFor(el: Element | null) {
+    function sectionTip(el: Element | null) {
       const tips = parseTips(el);
       const list = tips.length ? tips : genericRef.current;
       if (!list.length) return "";
@@ -148,30 +201,42 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
       return list[i % list.length];
     }
 
-    nextTip.current = () => speak(tipFor(sectionEl), true);
+    /** What to say about an element: its own tip, else a line of the section it is in. */
+    function tipAt(el: Element | null) {
+      const own = el?.closest("[data-guide-tip]");
+      if (own) return { key: own, text: own.getAttribute("data-guide-tip") || "" };
+      const sec = el?.closest("[data-guide-say]") ?? null;
+      return sec ? { key: sec, text: sectionTip(sec) } : null;
+    }
 
-    /** The section with tips that crosses the reading line (a bit above the middle of the screen). */
-    function detectSection() {
+    api.current.nextTip = () => {
+      const t = tipEl?.getAttribute("data-guide-tip");
+      speak(t && t !== sayText ? t : sectionTip(sectionEl), true);
+    };
+    api.current.context = () => {
+      const own = tipEl?.closest("[data-guide-page]")?.getAttribute("data-guide-page");
+      const sec = sectionEl?.closest("[data-guide-page]")?.getAttribute("data-guide-page");
+      const pg = document.querySelector("[data-guide-page]")?.getAttribute("data-guide-page");
+      return own || sec || pg || undefined;
+    };
+    api.current.bottom = () => bottomGap();
+
+    /** Touch screens: the section crossing the reading line. */
+    function readingSection() {
       const line = vh * 0.45;
       let found: Element | null = null;
       document.querySelectorAll("[data-guide-say]").forEach((el) => {
         const b = el.getBoundingClientRect();
         if (b.top <= line && b.bottom >= line) found = el;
       });
-      if (found !== sectionEl) {
-        sectionEl = found;
-        if (found && mode !== "off") {
-          const t = tipFor(found);
-          if (t) speak(t);
-        }
-      }
+      return found as Element | null;
     }
 
     /** Should he be on screen? Not while the hero chat (with its own agent) is in view. */
     function wanted() {
       const homeChat = document.querySelector("[data-agent-home]");
       if (homeChat) return homeChat.getBoundingClientRect().bottom < 40;
-      return window.scrollY > vh * 0.45;
+      return window.scrollY > vh * 0.35 || (mouse && pointerAt > 0);
     }
 
     function setMode(m: Mode) {
@@ -179,34 +244,44 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
       mode = m;
       modeT = clock;
       from = { ...pos };
-      // coming from nowhere: he runs down from just under the header (or simply fades in at rest)
       if (m === "enter" && prev === "off") {
-        from = reduce ? { x: homeX(), y: vh - bottomGap(), s: restScale() } : { x: homeX(), y: 150, s: 0.56 };
+        const rest = restSpot();
+        from = reduce ? { ...rest, s: scaleFor() } : { x: rest.x, y: headerH() + 90, s: 0.5 };
         Object.assign(pos, from);
-        run = 0;
+        vel.x = vel.y = 0;
+        walking = false;
       }
     }
 
+    // --- events
     const onScroll = () => {
       const y = window.scrollY;
-      const dy = y - lastScrollY;
+      scrollV = Math.max(scrollV, Math.min(2400, Math.abs(y - lastScrollY) * 60));
       lastScrollY = y;
       lastScrollAt = clock;
-      if (!reduce && mode === "on") {
-        const max = vw < 640 ? 56 : 110;
-        run = clamp(run + dy * 0.12, 0, max);
-        if (Math.abs(dy) > 1) facing = dy > 0 ? 1 : -1;
-      }
-      scrollV = Math.max(scrollV, Math.min(2400, Math.abs(dy) * 60));
     };
     const onResize = () => {
       vw = window.innerWidth;
       vh = window.innerHeight;
     };
+    const onPointer = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      const moved = Math.hypot(e.clientX - px, e.clientY - py) > 6;
+      px = e.clientX;
+      py = e.clientY;
+      pointerAt = clock;
+      if (moved) pointerMovedAt = clock;
+      pointerInside = true;
+    };
+    const onLeaveWin = (e: MouseEvent) => {
+      if (!e.relatedTarget) pointerInside = false;
+    };
     const onSay = (e: Event) => {
       const text = (e as CustomEvent<{ text: string }>).detail?.text;
       if (text) speak(text, true);
     };
+    const overOn = () => (overUs = true);
+    const overOff = () => (overUs = false);
 
     let detectAt = 0;
     function frame(now: number) {
@@ -216,8 +291,7 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
       if (document.visibilityState !== "visible") return;
       clock += dt * 1000;
 
-      // visibility
-      const want = wanted();
+      const want = wanted() || chatRef.current;
       if (want && (mode === "off" || mode === "leave")) setMode("enter");
       if (!want && (mode === "on" || mode === "enter")) setMode("leave");
       if (mode === "off") {
@@ -230,89 +304,151 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
         return;
       }
       host!.style.visibility = "visible";
+      const s0 = scaleFor();
+      const rest = restSpot();
+      const following = mouse && pointerInside && clock - pointerAt < 20000 && !chatRef.current;
 
-      if (clock - detectAt > 220) {
+      // --- what he looks at, and what he says
+      if (clock - detectAt > 200 && mode === "on" && !chatRef.current) {
         detectAt = clock;
-        detectSection();
+        if (following && px >= 0) {
+          const el = overUs ? null : document.elementFromPoint(px, py);
+          if (el) {
+            tipEl = el.closest("[data-guide-tip]");
+            sectionEl = el.closest("[data-guide-say]") ?? sectionEl;
+            const tip = tipAt(el);
+            // speak when the cursor has rested ~0.6 s on something new (or after a while on the same thing)
+            if (tip && tip.text && clock - pointerMovedAt > 600 && clock - lastTipAt > 2500 && (tip.key !== lastKey || clock - lastKeyAt > 14000)) {
+              lastKey = tip.key;
+              lastKeyAt = clock;
+              speak(tip.text);
+            }
+          }
+        } else {
+          const sec = readingSection();
+          if (sec !== sectionEl) {
+            sectionEl = sec;
+            tipEl = null;
+            if (sec) speak(sectionTip(sec));
+          } else if (!sayText && sec && clock - lastTipAt > 18000 && clock - lastScrollAt > 4000) speak(sectionTip(sec));
+        }
       }
 
       // --- where he goes
-      const s0 = restScale();
-      const rest = { x: homeX() + run, y: vh - bottomGap(), s: s0 };
-      let moving = 0;
+      let moved = 0;
       if (mode === "enter") {
-        const d = reduce ? 400 : 1100;
+        const d = reduce ? 400 : 1000;
         const u = clamp((clock - modeT) / d);
         const e = 1 - Math.pow(1 - u, 3);
         const nx = from.x + (rest.x - from.x) * e;
         const ny = from.y + (rest.y - from.y) * e;
-        moving = Math.hypot(nx - pos.x, ny - pos.y);
+        moved = Math.hypot(nx - pos.x, ny - pos.y);
         pos.x = nx;
         pos.y = ny;
-        pos.s = from.s + (rest.s - from.s) * e;
+        pos.s = from.s + (s0 - from.s) * e;
         opacity = reduce ? u : clamp(u * 4);
+        target = { ...pos };
         if (u >= 1) setMode("on");
       } else if (mode === "leave") {
-        const d = reduce ? 300 : 650;
+        const d = reduce ? 300 : 600;
         const u = clamp((clock - modeT) / d);
-        const e = u * u;
-        const nx = from.x;
-        const ny = from.y + (110 - from.y) * (reduce ? 0 : e);
-        moving = Math.abs(ny - pos.y);
-        pos.x = nx;
-        pos.y = ny;
-        pos.s = from.s + (0.5 - from.s) * e;
-        opacity = 1 - clamp((u - 0.5) * 2);
-        if (u >= 1) {
-          mode = "off";
-          run = 0;
+        opacity = 1 - u;
+        if (!reduce) {
+          const ny = from.y + (headerH() + 60 - from.y) * u * u;
+          moved = Math.abs(ny - pos.y);
+          pos.y = ny;
         }
+        if (u >= 1) mode = "off";
       } else {
-        const k = 6;
-        const nx = approach(pos.x, rest.x, k, dt);
-        moving = Math.abs(nx - pos.x);
-        pos.x = nx;
-        pos.y = approach(pos.y, rest.y, 10, dt);
-        pos.s = approach(pos.s, rest.s, 8, dt);
-        opacity = 1;
-        // a pending tip waits until scrolling stops
-        if (pendingText && clock - lastScrollAt > 450 && clock - pendingAt < 6000) {
+        opacity = chatRef.current && vw < 640 ? 0 : 1;
+        // target: near the cursor (mouse), beside the chat window, or the resting corner
+        if (chatRef.current) {
+          target = { x: vw < 640 ? rest.x : 20 + 368 + 44, y: vh - bottomGap(), s: s0 };
+        } else if (following && !hover && !overUs) {
+          const side = px > vw - 320 ? -1 : 1;
+          const tx = clamp(px + side * 58, 40, vw - 40);
+          const ty = clamp(py + 128, headerH() + HEAD_PX * s0 + 80, vh - 12);
+          // a dead zone: small cursor moves don't make him shuffle
+          if (Math.hypot(tx - pos.x, ty - pos.y) > 70) target = { x: tx, y: ty, s: s0 };
+        } else if (!following) {
+          target = { ...rest, s: s0 };
+        }
+
+        const dx = target.x - pos.x;
+        const dy = target.y - pos.y;
+        const dist = Math.hypot(dx, dy);
+        if (!walking && dist > 8) walking = true;
+        if (walking && dist < 3) walking = false;
+        // speed: a stroll, a run when far away; slows down on arrival
+        const maxV = reduce ? 160 : dist > 420 ? 520 : 240;
+        const wantV = walking ? Math.min(maxV, dist * 3.2) : 0;
+        const ux = dist > 0.01 ? dx / dist : 0;
+        const uy = dist > 0.01 ? dy / dist : 0;
+        const k = 1 - Math.exp(-dt * 7);
+        vel.x += (ux * wantV - vel.x) * k;
+        vel.y += (uy * wantV - vel.y) * k;
+        if (!walking) {
+          vel.x *= Math.exp(-dt * 14);
+          vel.y *= Math.exp(-dt * 14);
+        }
+        pos.x += vel.x * dt;
+        pos.y += vel.y * dt;
+        pos.s = approach(pos.s, s0, 8, dt);
+        moved = Math.hypot(vel.x, vel.y) * dt;
+
+        // a pending line waits until he has stopped and the page is still
+        if (pendingText && !walking && clock - lastScrollAt > 450) {
           const t = pendingText;
           pendingText = "";
-          speak(t, true);
+          if (clock - pendingAt < 7000) speak(t, true);
         }
-        // after a quiet while, gently offer the next tip of the section
-        if (!say && clock - lastTipAt > 16000 && clock - lastScrollAt > 4000 && sectionEl) speak(tipFor(sectionEl));
       }
 
-      // --- gait: running while the page scrolls, walking while he moves, still otherwise
+      // --- gait
+      const speed = moved / Math.max(dt, 1e-3);
       scrollV = approach(scrollV, 0, 4, dt);
-      const runAmt = reduce ? 0 : clamp(scrollV / 900);
-      const walkAmt = clamp(moving / (dt * 60 + 1e-3));
-      phase += ((moving + (reduce ? 0 : scrollV * dt * 0.35)) / (STRIDE * Math.sqrt(pos.s) * 0.9)) * Math.PI;
-      amp = approach(amp, Math.max(runAmt * 1.5, walkAmt, mode === "enter" ? 1.4 : 0), 10, dt);
-      lean = approach(lean, runAmt * 9 + (mode === "enter" ? 6 : 0), 6, dt);
+      const jog = reduce || mouse ? 0 : clamp(scrollV / 1100) * 0.8; // touch: jog in place while the page scrolls
+      const walkAmt = clamp(speed / 150);
+      const gait = Math.max(walkAmt, jog, mode === "enter" ? 1 : 0);
+      const stepHz = 1.6 + Math.min(3.4, speed / 110) + jog * 2.2;
+      if (gait > 0.05) phase += dt * Math.PI * 2 * stepHz;
+      amp = approach(amp, gait * (speed > 380 ? 1.45 : 1.15), 9, dt);
+      lean = approach(lean, clamp(speed / 520) * 8 + jog * 4, 6, dt);
 
-      // --- speech bubble state
-      const speaking = Boolean(sayText) && (clock < sayUntil || hover) && mode === "on";
+      // facing: follows the walk, with hysteresis so he never flickers
+      if (clock > faceHoldUntil) {
+        if (vel.x > 30 && facing !== 1) {
+          facing = 1;
+          faceHoldUntil = clock + 350;
+        } else if (vel.x < -30 && facing !== -1) {
+          facing = -1;
+          faceHoldUntil = clock + 350;
+        }
+      }
+
+      // --- speech bubble and pose
+      const speaking = Boolean(sayText) && (clock < sayUntil || hover) && mode === "on" && !chatRef.current;
       say = approach(say, speaking ? 1 : 0, speaking ? 9 : 10, dt);
       if (!speaking && say < 0.02 && sayText && clock > sayUntil) sayText = "";
-      const pointing = speaking && clock - sayStart < 2200;
-      armF = approach(armF, pointing ? -18 : ARM_HANG + 14 * Math.sin(phase) * amp, pointing ? 7 : 12, dt);
+      if (chatRef.current && !walking) facing = -1;
+      else if (speaking && !walking && mouse && px >= 0 && clock > faceHoldUntil) facing = px >= pos.x ? 1 : -1;
+      const pointing = (speaking && !walking && clock - sayStart < 2400) || (chatRef.current && !walking);
+      const aimUp = mouse && py >= 0 && py < pos.y - 60;
+      armF = approach(armF, pointing ? (aimUp ? -34 : -12) : ARM_HANG + 14 * Math.sin(phase) * amp, pointing ? 7 : 12, dt);
       finger = approach(finger, pointing ? 1 : 0, 9, dt);
       const idea = clock - bulbStart < 900;
       bulb = approach(bulb, idea ? 1 : 0, idea ? 14 : 4, dt);
-      smile = approach(smile, speaking ? 1 : runAmt > 0.2 ? 0.7 : 0.3, 6, dt);
-      if (speaking && amp < 0.3) facing = 1;
+      smile = approach(smile, speaking || chatRef.current ? 1 : walking ? 0.6 : 0.3, 6, dt);
       if (clock > nextBlink) {
         blinkUntil = clock + 140;
         nextBlink = clock + 2200 + Math.random() * 3000;
       }
 
-      render();
+      render(aimUp);
     }
 
-    function render() {
+    let tabState = -2;
+    function render(aimUp: boolean) {
       host!.style.opacity = opacity.toFixed(3);
       host!.style.transform = `translate(${(pos.x - BASE_W * ANCHOR_X).toFixed(1)}px, ${(pos.y - BASE_H * ANCHOR_Y).toFixed(1)}px) scale(${(pos.s * facing).toFixed(3)}, ${pos.s.toFixed(3)})`;
       applyPose(r, {
@@ -324,7 +460,7 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
         finger,
         tilt: 0,
         lookX: amp * 0.9,
-        lookY: 0,
+        lookY: aimUp ? -1.2 : 0,
         smile,
         think: 0,
         bulb,
@@ -333,49 +469,64 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
         lean,
       });
 
-      // bubble
       const el = bub!;
       const txt = bubbleText.current;
+      const tabs = say > 0.5 ? 0 : -1;
+      if (tabs !== tabState) {
+        tabState = tabs;
+        el.querySelectorAll("button").forEach((b) => (b.tabIndex = tabs));
+      }
       if (say < 0.02) {
         el.style.opacity = "0";
         el.style.pointerEvents = "none";
-        if (closeBtn.current && closeBtn.current.tabIndex !== -1) closeBtn.current.tabIndex = -1;
         return;
       }
       el.style.pointerEvents = say > 0.5 ? "auto" : "none";
-      if (closeBtn.current && closeBtn.current.tabIndex !== 0) closeBtn.current.tabIndex = 0;
       if (txt && !reduce) {
-        const shown = Math.min(sayText.length, Math.floor((clock - sayStart) / 24));
+        const shown = Math.min(sayText.length, Math.floor((clock - sayStart) / 22));
         const part = sayText.slice(0, shown);
         if (txt.textContent !== part) txt.textContent = part;
       }
       const bw = el.offsetWidth;
       const bh = el.offsetHeight;
-      const left = clamp(pos.x - 34, 10, Math.max(10, vw - bw - 10));
-      const top = pos.y - HEAD_PX * pos.s - bh - 12;
+      const prefLeft = facing === 1 ? pos.x - 30 : pos.x - bw + 30;
+      const left = clamp(prefLeft, 10, Math.max(10, vw - bw - 10));
+      const top = Math.max(headerH() + 6, pos.y - HEAD_PX * pos.s - bh - 12);
       el.style.opacity = say.toFixed(3);
-      el.style.transform = `translate(${left.toFixed(1)}px, ${(top + 8 * (1 - say)).toFixed(1)}px) scale(${(0.9 + 0.1 * say).toFixed(3)})`;
+      el.style.transform = `translate(${left.toFixed(1)}px, ${(top + 8 * (1 - say)).toFixed(1)}px) scale(${(0.92 + 0.08 * say).toFixed(3)})`;
       el.style.transformOrigin = `${(pos.x - left).toFixed(0)}px 100%`;
       if (tail.current) tail.current.style.left = `${clamp(pos.x - left, 18, bw - 18).toFixed(1)}px`;
     }
 
-    const onEnter = () => (hover = true);
+    const onEnter = () => {
+      hover = true;
+      overUs = true;
+    };
     const onLeave = () => {
       hover = false;
-      sayUntil = Math.max(sayUntil, clock + 1500);
+      overUs = false;
+      sayUntil = Math.max(sayUntil, clock + 1800);
     };
     bub.addEventListener("pointerenter", onEnter);
     bub.addEventListener("pointerleave", onLeave);
+    host.addEventListener("pointerenter", overOn);
+    host.addEventListener("pointerleave", overOff);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
+    window.addEventListener("pointermove", onPointer, { passive: true });
+    document.addEventListener("mouseout", onLeaveWin);
     window.addEventListener("kv:guide-say", onSay);
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
       bub.removeEventListener("pointerenter", onEnter);
       bub.removeEventListener("pointerleave", onLeave);
+      host.removeEventListener("pointerenter", overOn);
+      host.removeEventListener("pointerleave", overOff);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointermove", onPointer);
+      document.removeEventListener("mouseout", onLeaveWin);
       window.removeEventListener("kv:guide-say", onSay);
     };
     // re-run on navigation: the new page has its own sections and tips
@@ -390,24 +541,28 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
     } catch {
       /* ignore */
     }
+    setChat(false);
     setHidden(true);
   };
 
   return (
     <>
       <span ref={live} aria-live="polite" className="sr-only" />
-      <div
-        ref={bubble}
-        className="fixed top-0 left-0 z-30 w-max max-w-[min(14.5rem,calc(100vw-1.5rem))] opacity-0 will-change-transform sm:max-w-[17rem]"
-        style={{ pointerEvents: "none" }}
-      >
-        <div className="relative rounded-[1.05rem] bg-white py-2.5 ps-3.5 pe-8 text-start text-[0.8125rem] leading-snug font-[520] text-ink shadow-[0_16px_38px_-14px_rgb(11_42_54/0.55)] ring-1 ring-ink/[0.07] sm:text-[0.875rem]">
-          <button type="button" onClick={() => nextTip.current()} className="block text-start" aria-hidden="true" tabIndex={-1}>
-            <span ref={sizer} className="invisible block" />
-            <span ref={bubbleText} className="absolute start-3.5 end-8 top-2.5" />
+      <div ref={bubble} data-companion-bubble className="fixed top-0 left-0 z-30 w-max max-w-[min(15rem,calc(100vw-1.5rem))] opacity-0 will-change-transform sm:max-w-[17.5rem]" style={{ pointerEvents: "none" }}>
+        <div className="relative rounded-[1.05rem] bg-white text-start text-ink shadow-[0_16px_38px_-14px_rgb(11_42_54/0.55)] ring-1 ring-ink/[0.07]">
+          <button type="button" onClick={openChat} tabIndex={-1} className="group block w-full rounded-[1.05rem] py-2.5 ps-3.5 pe-8 text-start">
+            <span className="relative block text-[0.8125rem] leading-snug font-[520] sm:text-[0.875rem]">
+              <span ref={sizer} aria-hidden="true" className="invisible block" />
+              <span ref={bubbleText} aria-hidden="true" className="absolute inset-0" />
+            </span>
+            <span className="mt-1.5 flex items-center gap-1 text-[0.75rem] font-[600] text-tide group-hover:underline">
+              {askLabel}
+              <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" className="rtl:rotate-180">
+                <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
           </button>
           <button
-            ref={closeBtn}
             type="button"
             onClick={dismiss}
             aria-label={hide}
@@ -427,14 +582,17 @@ export function ScrollCompanion({ label, hide, generic }: { label: string; hide:
       </div>
       <button
         ref={wrap}
+        data-companion
         type="button"
-        aria-label={label}
-        onClick={() => nextTip.current()}
+        aria-label={`${label} — ${askLabel}`}
+        aria-expanded={chat}
+        onClick={() => (chat ? closeChatFn() : openChat())}
         className="fixed top-0 left-0 z-30 cursor-pointer opacity-0 [visibility:hidden] focus-visible:outline-offset-[-10px]"
         style={{ width: BASE_W, height: BASE_H, transformOrigin: `${ANCHOR_X * 100}% ${ANCHOR_Y * 100}%` }}
       >
         <AgentSvg r={r} uid={uid} />
       </button>
+      <MiniChat open={chat} onClose={closeChatFn} areas={areas} hello={hello} closeLabel={closeChat} page={page} bottom={chatBottom} />
     </>
   );
 }

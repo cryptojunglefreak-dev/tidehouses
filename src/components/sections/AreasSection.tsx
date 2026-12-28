@@ -38,7 +38,7 @@ export function AreasSection({ lang }: { lang: Locale }) {
             const inArea = projectsByNumber.filter((p) => p.location.area === area.name);
             const img = getImage(areaImage[area.slug] ?? inArea[0]?.cardImage ?? "lamai-rooftop-villa/villa-garden");
             return (
-              <article key={area.slug} className="flex flex-col overflow-hidden rounded-[var(--radius-tile)] bg-white/[0.06] ring-1 ring-white/10">
+              <article key={area.slug} data-guide-tip={`${area.name}: ${area.lead}`} data-guide-page={`Okolica: ${area.name}`} className="flex flex-col overflow-hidden rounded-[var(--radius-tile)] bg-white/[0.06] ring-1 ring-white/10">
                 <div className="relative aspect-[16/10]">
                   <Image src={img.src} alt="" fill sizes="(min-width:768px) 33vw, 100vw" placeholder="blur" blurDataURL={img.blurDataURL} className="object-cover" />
                   <VisualTag />

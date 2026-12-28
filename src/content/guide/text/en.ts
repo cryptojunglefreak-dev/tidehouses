@@ -28,6 +28,7 @@ export const en: GuideText = {
     next: "Next place",
     offers: "See offers nearby",
     nearbyTitle: "Worth knowing nearby",
+    photo: "Photo",
     fullGuide: "The full island guide",
   },
   practicalTitle: "Before you fly",
@@ -63,6 +64,9 @@ export const en: GuideText = {
   companion: {
     label: "Your property agent",
     hide: "Hide the agent",
+    ask: "Ask me",
+    chatHello: "Hi! What would you like to know? I can help you choose a villa or an area, and tell you about the island.",
+    closeChat: "Close chat",
     home: {
       projects: [
         "Each card is a separate development. Hover to see the starting price and the area.",

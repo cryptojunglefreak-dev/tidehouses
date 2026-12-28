@@ -27,6 +27,7 @@ export const zh: GuideText = {
     next: "下一个地点",
     offers: "查看附近房源",
     nearbyTitle: "附近值得一去",
+    photo: "摄影",
     fullGuide: "完整的海岛指南",
   },
   practicalTitle: "出发之前",
@@ -61,6 +62,9 @@ export const zh: GuideText = {
   companion: {
     label: "您的房产顾问",
     hide: "隐藏顾问",
+    ask: "问问我",
+    chatHello: "您好！想了解什么？我可以帮您挑选别墅或区域，也可以介绍这座岛。",
+    closeChat: "关闭聊天",
     home: {
       projects: ["每张卡片都是一个独立项目。把鼠标移上去，就能看到起价和区域。", "在找特定的房子吗？回到页面顶部，在聊天框里告诉我。"],
       gallery: ["这些是开发商的效果图，实际房屋可能略有不同。", "点击照片即可放大查看。"],

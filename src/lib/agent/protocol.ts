@@ -7,6 +7,7 @@ import { getProjects } from "@/content";
 import { isLocale, type Locale } from "@/i18n/config";
 import type { AgentFilters } from "./filters";
 import { basicReply, matchOffers, toCards, type AgentCard } from "./match";
+import { guideAnswer } from "@/content/guide";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -17,6 +18,8 @@ export interface AgentRequest {
   messages: ChatMessage[];
   filters?: AgentFilters;
   lang?: Locale;
+  /** What the visitor is looking at, e.g. "Oferta: TIVA Lamai (Lamai)" — set by the walking agent's mini chat. */
+  page?: string;
 }
 
 export type AgentCardWithImage = Omit<AgentCard, "imageKey"> & {
@@ -58,7 +61,8 @@ export function sanitizeRequest(raw: unknown): AgentRequest | null {
     kind: f.kind === "villa" || f.kind === "apartment" ? f.kind : undefined,
   };
   const lang: Locale = isLocale(r.lang) ? r.lang : "pl";
-  return { messages, filters, lang };
+  const page = typeof r.page === "string" ? r.page.replace(/[\r\n]+/g, " ").slice(0, 160).trim() || undefined : undefined;
+  return { messages, filters, lang, page };
 }
 
 export function matchEvent(req: AgentRequest) {
@@ -82,5 +86,8 @@ export function matchEvent(req: AgentRequest) {
 export function localAnswer(req: AgentRequest): AgentEvent[] {
   const { outcome, event } = matchEvent(req);
   const last = req.messages[req.messages.length - 1].content;
-  return [event, { type: "delta", text: basicReply(outcome, last) }, { type: "done", mode: "basic" }];
+  // a question about the island (Big Buddha, the airport, the weather…) is answered from the guide
+  const island = guideAnswer(last, req.lang ?? "pl", req.page);
+  const cards: AgentEvent = island && !outcome.criteria.length && event.type === "match" ? { ...event, cards: [] } : event;
+  return [cards, { type: "delta", text: island ?? basicReply(outcome, last) }, { type: "done", mode: "basic" }];
 }

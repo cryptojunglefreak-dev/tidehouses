@@ -39,6 +39,8 @@ export interface GuideText {
     next: string;
     offers: string;
     nearbyTitle: string;
+    /** "Photo" — before the author's name in the credit line. */
+    photo: string;
     fullGuide: string;
   };
   practicalTitle: string;
@@ -55,6 +57,10 @@ export interface GuideText {
   companion: {
     label: string;
     hide: string;
+    /** Hint under the bubble: clicking it opens the mini chat. */
+    ask: string;
+    chatHello: string;
+    closeChat: string;
     /** Tips per section of the home page; the agent picks one when the section is in view. */
     home: Record<"projects" | "gallery" | "areas" | "lifestyle" | "guide" | "compare" | "process" | "faq" | "contact", string[]>;
     /** Tips on an offer's page. */

@@ -17,21 +17,13 @@ import {
   parseQuery,
   type AgentFilters,
 } from "@/lib/agent/filters";
-import type { AgentCardWithImage, AgentEvent, AgentRequest, ChatMessage } from "@/lib/agent/protocol";
+import type { AgentCardWithImage } from "@/lib/agent/protocol";
+import { useAgentConversation } from "./useAgentConversation";
 
-interface Bubble {
-  id: number;
-  role: "user" | "assistant";
-  content: string;
-  cards?: AgentCardWithImage[];
-  exact?: boolean;
-  pending?: boolean;
-}
 
 type Panel = "budget" | "area" | "bedrooms" | null;
 
 
-let nextId = 1;
 
 /* ------------------------------------------------------------------ */
 /* Tiny formatter: paragraphs, bullet lists and **bold**               */
@@ -40,7 +32,7 @@ let nextId = 1;
 function inline(text: string): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith("**") && part.endsWith("**") ? (
-      <strong key={i} className="font-[600] text-white">
+      <strong key={i} className="font-[600] text-current">
         {part.slice(2, -2)}
       </strong>
     ) : (
@@ -49,7 +41,7 @@ function inline(text: string): ReactNode[] {
   );
 }
 
-function RichText({ text }: { text: string }) {
+export function RichText({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   let list: string[] = [];
   const flush = () => {
@@ -57,7 +49,7 @@ function RichText({ text }: { text: string }) {
       blocks.push(
         <ul key={`l${blocks.length}`} className="my-1.5 space-y-1">
           {list.map((li, i) => (
-            <li key={i} className="relative ps-4 before:absolute before:top-[0.6em] before:left-0 before:h-1.5 before:w-1.5 before:rounded-full before:bg-sun/80">
+            <li key={i} className="relative ps-4 before:absolute before:top-[0.6em] before:left-0 before:h-1.5 before:w-1.5 before:rounded-full before:bg-[var(--agent-dot,#f6d7a4)]">
               {inline(li)}
             </li>
           ))}
@@ -83,7 +75,7 @@ function RichText({ text }: { text: string }) {
 /* Offer card                                                          */
 /* ------------------------------------------------------------------ */
 
-function OfferCard({ card, exact }: { card: AgentCardWithImage; exact?: boolean }) {
+export function OfferCard({ card, exact }: { card: AgentCardWithImage; exact?: boolean }) {
   const lang = useLang();
   const t = useT().agent;
   const href = projectHref(lang, card.slug);
@@ -184,44 +176,12 @@ function Chip({
 /* Chat                                                                */
 /* ------------------------------------------------------------------ */
 
-async function* readEvents(res: Response): AsyncGenerator<AgentEvent> {
-  const reader = res.body!.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const l of lines) if (l.trim()) yield JSON.parse(l) as AgentEvent;
-  }
-  if (buffer.trim()) yield JSON.parse(buffer) as AgentEvent;
-}
-
-async function* localEvents(req: AgentRequest): AsyncGenerator<AgentEvent> {
-  const { localAnswer } = await import("@/lib/agent/protocol");
-  for (const e of localAnswer(req)) {
-    if (e.type === "delta") {
-      // reveal the text in small steps so it reads like the live agent
-      const words = e.text.split(/(?<=\s)/);
-      for (let i = 0; i < words.length; i += 3) {
-        yield { type: "delta", text: words.slice(i, i + 3).join("") };
-        await new Promise((r) => setTimeout(r, 18));
-      }
-    } else yield e;
-  }
-}
-
 export function AgentChat({ areas }: { areas: string[] }) {
   const lang = useLang();
   const t = useT().agent;
-  const [bubbles, setBubbles] = useState<Bubble[]>([]);
-  const [filters, setFilters] = useState<AgentFilters>({});
+  const { bubbles, filters, setFilters, busy, mode, ask, reset: resetConversation } = useAgentConversation();
   const [panel, setPanel] = useState<Panel>(null);
   const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"ai" | "basic" | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelId = useId();
@@ -231,62 +191,6 @@ export function AgentChat({ areas }: { areas: string[] }) {
     const el = scroller.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [bubbles]);
-
-  const update = (id: number, fn: (b: Bubble) => Bubble) => setBubbles((list) => list.map((b) => (b.id === id ? fn(b) : b)));
-
-  const ask = useCallback(
-    async (text: string, nextFilters: AgentFilters) => {
-      if (busy) return;
-      const history: ChatMessage[] = bubbles
-        .filter((b) => !b.pending && b.content)
-        .map((b) => ({ role: b.role, content: b.content }));
-      const userBubble: Bubble = { id: nextId++, role: "user", content: text };
-      const reply: Bubble = { id: nextId++, role: "assistant", content: "", pending: true };
-      setBubbles((list) => [...list, userBubble, reply]);
-      setBusy(true);
-
-      const messages: ChatMessage[] = [...history, { role: "user", content: text }];
-      const req: AgentRequest = { messages: messages.slice(-10), filters: nextFilters, lang };
-      try {
-        let events: AsyncGenerator<AgentEvent>;
-        if (preview) events = localEvents(req);
-        else {
-          let res: Response | null = null;
-          try {
-            res = await fetch("/api/agent", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(req),
-            });
-          } catch {
-            res = null;
-          }
-          if (res && res.status === 429) {
-            const data = await res.json().catch(() => ({}));
-            update(reply.id, (b) => ({ ...b, pending: false, content: data.message ?? t.retryLater }));
-            return;
-          }
-          events = res && res.ok && res.body ? readEvents(res) : localEvents(req);
-        }
-        for await (const e of events) {
-          if (e.type === "match") update(reply.id, (b) => ({ ...b, cards: e.cards, exact: e.exact }));
-          else if (e.type === "delta") update(reply.id, (b) => ({ ...b, pending: false, content: b.content + e.text }));
-          else if (e.type === "done") setMode(e.mode);
-          else if (e.type === "error") update(reply.id, (b) => ({ ...b, content: e.message }));
-        }
-        update(reply.id, (b) => ({ ...b, pending: false }));
-      } catch {
-        update(reply.id, (b) => ({
-          ...b,
-          pending: false,
-          content: b.content || t.connectionError,
-        }));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [bubbles, busy, preview, lang, t],
-  );
 
   const applyChip = (patch: AgentFilters, clear: (keyof AgentFilters)[], text: string) => {
     if (busy) return;
@@ -308,10 +212,8 @@ export function AgentChat({ areas }: { areas: string[] }) {
   };
 
   const reset = () => {
-    setBubbles([]);
-    setFilters({});
+    resetConversation();
     setPanel(null);
-    setMode(null);
     inputRef.current?.focus();
   };
 

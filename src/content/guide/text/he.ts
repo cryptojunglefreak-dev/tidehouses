@@ -28,6 +28,7 @@ export const he: GuideText = {
     next: "המקום הבא",
     offers: "הצעות באזור",
     nearbyTitle: "מה יש בסביבה",
+    photo: "צילום",
     fullGuide: "המדריך המלא לאי",
   },
   practicalTitle: "לפני הטיסה",
@@ -63,6 +64,9 @@ export const he: GuideText = {
   companion: {
     label: "סוכן הנדל״ן שלכם",
     hide: "הסתרת הסוכן",
+    ask: "שאלו אותי",
+    chatHello: "שלום! על מה תרצו לשאול? אעזור לבחור וילה או אזור ואספר על האי.",
+    closeChat: "סגירת הצ׳אט",
     home: {
       projects: [
         "כל כרטיס הוא פרויקט נפרד. העבירו עליו את העכבר כדי לראות מחיר התחלתי ואזור.",

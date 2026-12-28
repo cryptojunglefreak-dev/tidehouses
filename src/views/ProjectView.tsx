@@ -126,7 +126,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
       </div>
 
       {/* Overview */}
-      <section aria-labelledby="przeglad" data-guide-say={sayAttr(tips.overview)} className="py-24 md:py-32">
+      <section aria-labelledby="przeglad" data-guide-page={`Oferta: ${project.name} (${project.location.area}), ${project.kindLabel}, ${project.priceFrom ? `od ${formatThbShort(project.priceFrom.thb, "pl")}` : "cena na zapytanie"}`} data-guide-say={sayAttr(tips.overview)} className="py-24 md:py-32">
         <div className="container-site">
           <SubHeading id="przeglad">{project.tagline}</SubHeading>
           <div className="mx-auto mt-8 max-w-3xl space-y-5 text-center text-[1.1875rem] leading-relaxed text-muted">

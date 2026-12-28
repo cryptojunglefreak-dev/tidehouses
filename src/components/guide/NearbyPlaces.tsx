@@ -20,7 +20,7 @@ export function NearbyPlaces({ lang, area }: { lang: Locale; area: string }) {
         {near.map(({ place, min }) => {
           const tx = g.places[place.id];
           return (
-            <li key={place.id} className="rounded-[var(--radius-card)] bg-paper/80 p-5 ring-1 ring-ink/[0.05]">
+            <li key={place.id} data-guide-tip={tx.say} className="rounded-[var(--radius-card)] bg-paper/80 p-5 ring-1 ring-ink/[0.05]">
               <div className="flex items-start justify-between gap-3">
                 <p className="flex items-center gap-2 font-[620] text-ink">
                   <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: categoryColor[place.cat] }} />

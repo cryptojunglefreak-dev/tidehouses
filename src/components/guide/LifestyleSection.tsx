@@ -34,6 +34,7 @@ export function LifestyleSection({ lang }: { lang: Locale }) {
                   {d.place ? (
                     <GuideJump
                       place={d.place}
+                      tip={g.places[d.place]?.say}
                       className="group flex w-full items-baseline gap-4 py-3.5 text-start transition-colors hover:text-tide"
                     >
                       <span className="w-24 shrink-0 text-[0.875rem] font-[620] text-ink group-hover:text-tide">{d.day}</span>
