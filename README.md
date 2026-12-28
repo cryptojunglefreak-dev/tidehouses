@@ -145,6 +145,10 @@ Fakty sprawdzone w grudniu 2026 m.in. w: Wikipedia (Wat Phra Yai, Wat Plai Laem,
 Lonely Planet, Thai National Parks (Ang Thong), Bangkok Airways, hotels.com (targi nocne), rome2rio i przewodnikach
 transferowych (czasy dojazdu). Godziny targów i zamknięcia parku warto co sezon zweryfikować.
 
+Zdjęcia miejsc (`public/images/guide/`, źródła w `assets/source/guide/`) pochodzą z Wikimedia Commons na wolnych
+licencjach CC BY / CC BY-SA; autor, licencja i link do źródła są w `src/content/guide/photos.generated.ts` i pod
+każdym zdjęciem na stronie. Miejsca bez pewnego zdjęcia z tego właśnie miejsca zostają bez zdjęcia.
+
 ## Publikacja
 
 Najprościej: [Vercel](https://vercel.com) → import repozytorium → ustaw zmienne z `.env.example` → deploy.
