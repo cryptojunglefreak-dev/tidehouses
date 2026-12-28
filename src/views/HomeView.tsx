@@ -3,6 +3,9 @@ import { HeroShowcase, type ShowcaseItem } from "@/components/home/HeroShowcase"
 import { HomeProjects } from "@/components/home/HomeProjects";
 import { areaCounts, toSummary } from "@/lib/summary";
 import { AreasSection } from "@/components/sections/AreasSection";
+import { GuideSection } from "@/components/guide/GuideSection";
+import { LifestyleSection } from "@/components/guide/LifestyleSection";
+import { getGuide, sayAttr } from "@/content/guide";
 import { CompareProjects } from "@/components/sections/CompareProjects";
 import { ContactSection } from "@/components/sections/ContactSection";
 import { FaqList } from "@/components/sections/FaqList";
@@ -25,6 +28,7 @@ const HERO_BACKDROPS = [
 
 export function HomeView({ lang }: { lang: Locale }) {
   const t = getDictionary(lang);
+  const tips = getGuide(lang).companion.home;
   const projectsByNumber = getProjectsFeaturedFirst(lang);
   const showcase: ShowcaseItem[] = projectsByNumber.map((p) => {
     const img = getImage(p.heroImage);
@@ -68,7 +72,7 @@ export function HomeView({ lang }: { lang: Locale }) {
       <HeroShowcase lang={lang} backdrops={HERO_BACKDROPS.map((key) => getImage(key))} items={showcase} featuredCount={featuredSlugs.length} areas={areaCounts(projectsByNumber.map((p) => ({ area: p.location.area }))).map((a) => a.area)} />
 
       {/* Projects */}
-      <section aria-labelledby="inwestycje-tytul" className="pt-24 pb-6 md:pt-32">
+      <section aria-labelledby="inwestycje-tytul" data-guide-say={sayAttr(tips.projects)} className="pt-24 pb-6 md:pt-32">
         <div className="container-site">
           <SectionHeading
             id="inwestycje-tytul"
@@ -83,7 +87,7 @@ export function HomeView({ lang }: { lang: Locale }) {
       </section>
 
       {/* Gallery */}
-      <section aria-labelledby="galeria-tytul" className="py-24 md:py-32">
+      <section aria-labelledby="galeria-tytul" data-guide-say={sayAttr(tips.gallery)} className="py-24 md:py-32">
         <div className="container-site">
           <SectionHeading
             id="galeria-tytul"
@@ -101,8 +105,14 @@ export function HomeView({ lang }: { lang: Locale }) {
 
       <AreasSection lang={lang} />
 
+      <LifestyleSection lang={lang} />
+
+      <div className="bg-shell">
+        <GuideSection lang={lang} />
+      </div>
+
       {/* Compare */}
-      <section aria-labelledby="porownanie-tytul" className="py-24 md:py-32">
+      <section aria-labelledby="porownanie-tytul" data-guide-say={sayAttr(tips.compare)} className="border-t border-stone-200 py-24 md:py-32">
         <div className="container-site">
           <SectionHeading
             id="porownanie-tytul"
@@ -117,7 +127,7 @@ export function HomeView({ lang }: { lang: Locale }) {
       </section>
 
       {/* Process */}
-      <section aria-labelledby="proces-tytul" className="bg-stone-100 py-24 md:py-32">
+      <section aria-labelledby="proces-tytul" data-guide-say={sayAttr(tips.process)} className="bg-stone-100 py-24 md:py-32">
         <div className="container-site">
           <SectionHeading
             id="proces-tytul"
@@ -136,7 +146,7 @@ export function HomeView({ lang }: { lang: Locale }) {
       </section>
 
       {/* FAQ */}
-      <section aria-labelledby="faq-tytul" className="bg-stone-100 pb-24 md:pb-32">
+      <section aria-labelledby="faq-tytul" data-guide-say={sayAttr(tips.faq)} className="bg-stone-100 pb-24 md:pb-32">
         <div className="container-site grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <h2 id="faq-tytul" className="type-display text-[clamp(2.1rem,1.4rem+2.4vw,3.5rem)]">

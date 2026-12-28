@@ -15,6 +15,8 @@ import { ProjectCard } from "@/components/projects/ProjectTile";
 import { toSummary } from "@/lib/summary";
 import { UnitPriceList } from "@/components/projects/UnitPriceList";
 import { ContactSection } from "@/components/sections/ContactSection";
+import { NearbyPlaces } from "@/components/guide/NearbyPlaces";
+import { areaTips, getGuide, sayAttr } from "@/content/guide";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -39,6 +41,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
   const others = getOtherProjects(lang, project.slug);
   const path = projectHref(lang, project.slug);
   const sec = t.project.sections;
+  const tips = getGuide(lang).companion.offer;
 
   const sections = [
     { id: "przeglad", label: sec.overview },
@@ -123,7 +126,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
       </div>
 
       {/* Overview */}
-      <section aria-labelledby="przeglad" className="py-24 md:py-32">
+      <section aria-labelledby="przeglad" data-guide-say={sayAttr(tips.overview)} className="py-24 md:py-32">
         <div className="container-site">
           <SubHeading id="przeglad">{project.tagline}</SubHeading>
           <div className="mx-auto mt-8 max-w-3xl space-y-5 text-center text-[1.1875rem] leading-relaxed text-muted">
@@ -138,7 +141,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
       </section>
 
       {/* Gallery */}
-      <section aria-labelledby="galeria" className="bg-ocean py-24 text-white md:py-32">
+      <section aria-labelledby="galeria" data-guide-say={sayAttr(tips.gallery)} className="bg-ocean py-24 text-white md:py-32">
         <div className="container-site">
           <div className="mx-auto max-w-3xl text-center">
             <h2 id="galeria" className="type-display scroll-mt-32 text-[clamp(2rem,1.4rem+2.2vw,3.25rem)]">
@@ -153,7 +156,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
       </section>
 
       {/* Layouts & prices */}
-      <section aria-labelledby="ceny" className="bg-stone-100 py-24 md:py-32">
+      <section aria-labelledby="ceny" data-guide-say={sayAttr(tips.prices)} className="bg-stone-100 py-24 md:py-32">
         <div className="container-site">
           <SubHeading id="ceny" intro={project.ownershipNote}>
             {t.project.layoutsTitle}
@@ -204,7 +207,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
       </section>
 
       {/* Costs */}
-      <section aria-labelledby="koszty" className="pb-24 md:pb-32">
+      <section aria-labelledby="koszty" data-guide-say={sayAttr(tips.costs)} className="pb-24 md:pb-32">
         <div className="container-site">
           <SubHeading id="koszty" intro={project.completion}>
             {t.project.costsTitle}
@@ -216,7 +219,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
       </section>
 
       {/* Location */}
-      <section aria-labelledby="lokalizacja" className="bg-[var(--p-bg)] py-24 md:py-32">
+      <section aria-labelledby="lokalizacja" data-guide-say={sayAttr(areaTips(lang, project.location.area))} className="bg-[var(--p-bg)] py-24 md:py-32">
         <div className="container-site">
           <SubHeading id="lokalizacja" intro={project.location.proximity}>
             {project.neighbourhoodTitle}
@@ -233,6 +236,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
           <div className="mt-3">
             <Neighbourhood project={project} />
           </div>
+          <NearbyPlaces lang={lang} area={project.location.area} />
         </div>
       </section>
 
@@ -275,7 +279,7 @@ export function ProjectView({ project, lang }: { project: Project; lang: Locale 
       <p className="container-site py-8 text-xs leading-relaxed text-muted">{project.disclaimer}</p>
 
       {/* Other projects */}
-      <section aria-labelledby="inne-tytul" className="border-t border-stone-200 py-24 md:py-28">
+      <section aria-labelledby="inne-tytul" data-guide-say={sayAttr(tips.others)} className="border-t border-stone-200 py-24 md:py-28">
         <div className="container-site">
           <h2 id="inne-tytul" className="type-display text-center text-[clamp(2rem,1.4rem+2.2vw,3rem)]">
             {others.every((o) => o.location.area === project.location.area) ? t.project.moreIn(project.location.area) : t.project.seeAlso}

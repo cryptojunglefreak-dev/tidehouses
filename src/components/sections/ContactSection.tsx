@@ -21,6 +21,8 @@ interface ContactSectionProps {
   background?: string;
 }
 
+import { getGuide, sayAttr } from "@/content/guide";
+
 export function ContactSection({
   lang,
   title,
@@ -44,6 +46,7 @@ export function ContactSection({
     <section
       id={ENQUIRY_ANCHOR}
       aria-labelledby="kontakt-tytul"
+      data-guide-say={sayAttr(getGuide(lang).companion.home.contact)}
       style={{ background: background ?? "var(--color-sky)" } as CSSProperties}
       className={cn("scroll-mt-24", className)}
     >

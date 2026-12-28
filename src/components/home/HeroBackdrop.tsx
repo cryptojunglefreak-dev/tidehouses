@@ -17,15 +17,27 @@ const FADE_MS = 1200;
  */
 export function HeroBackdrop({ images }: { images: ImageData[] }) {
   const [active, setActive] = useState(0);
+  // how many photos are in the page: the first at once, each next one a turn before it shows
+  const [upTo, setUpTo] = useState(1);
 
   useEffect(() => {
     if (images.length < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const start = () => setUpTo((u) => Math.max(u, 2));
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
     const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") setActive((i) => (i + 1) % images.length);
+      if (document.visibilityState !== "visible") return;
+      setActive((i) => (i + 1) % images.length);
     }, HOLD_MS);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("load", start);
+    };
   }, [images.length]);
+  useEffect(() => {
+    if (active > 0) setUpTo((u) => Math.max(u, Math.min(images.length, active + 2)));
+  }, [active, images.length]);
 
   if (!images.length) return null;
 
@@ -34,16 +46,17 @@ export function HeroBackdrop({ images }: { images: ImageData[] }) {
       aria-hidden="true"
       className="pointer-events-none absolute inset-x-0 top-0 h-[min(62rem,100%)] [mask-image:linear-gradient(to_bottom,black_45%,transparent)]"
     >
-      {images.map((img, i) => (
+      {images.slice(0, upTo).map((img, i) => (
         <Image
           key={img.src}
           src={img.src}
           alt=""
           fill
-          sizes="100vw"
-          quality={70}
-          loading="eager"
-          fetchPriority={i === 0 ? "auto" : "low"}
+          // faint (35%), blended and masked: a smaller, lighter file looks the same here
+          sizes="(min-width:1024px) 70vw, 100vw"
+          quality={60}
+          loading={i === 0 ? "eager" : "lazy"}
+          fetchPriority="low"
           placeholder="blur"
           blurDataURL={img.blurDataURL}
           style={{ transitionDuration: `${FADE_MS}ms` }}

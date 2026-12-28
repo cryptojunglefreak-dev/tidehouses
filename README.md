@@ -127,6 +127,24 @@ Darmowy limit Groq dla `openai/gpt-oss-120b`: 30 zapytań/min, 1000 dziennie, 80
 
 Przy kilkudziesięciu ofertach do modelu trafia 5 najlepiej dopasowanych w pełnej wersji i reszta w jednym wierszu każda — zapytanie pozostaje krótkie.
 
+## Przewodnik po wyspie i agent na całej stronie
+
+- `src/content/guide/` — miejsca warte poznania (plaże, świątynie, targi nocne, natura, wycieczki, praktyczne),
+  teksty w 7 językach (`text/*.ts`) i orientacyjne czasy dojazdu z okolic inwestycji (`places.ts`,
+  skalibrowane na publikowanych czasach transferów z lotniska — na stronie zawsze jako „ok.”).
+- `GuideSection` (strona główna i Lokalizacje): mapa rysowana przez stronę, kategorie, karta miejsca
+  („co to jest”, „dlaczego ludzie to lubią”, „dobrze wiedzieć”), a pod nią: jak się dostać, pogoda, poruszanie się.
+- `LifestyleSection`: zdjęcia z ludźmi (wizualizacje z broszur deweloperów) i „Twój tydzień na wyspie” —
+  każdy dzień otwiera swoje miejsce w przewodniku.
+- `NearbyPlaces` na stronie oferty: najbliższe miejsca z przewodnika z czasem dojazdu.
+- `ScrollCompanion`: ten sam ludzik co w nagłówku. Gdy czat zniknie z ekranu, zbiega w dolny róg, zmniejsza się,
+  biegnie razem z przewijaniem i podpowiada coś o sekcji, którą właśnie widać. Podpowiedzi sekcje niosą same
+  (`data-guide-say` z tablicą tekstów). Można go ukryć do końca wizyty.
+
+Fakty sprawdzone w grudniu 2026 m.in. w: Wikipedia (Wat Phra Yai, Wat Plai Laem, Wat Khunaram, Secret Buddha Garden),
+Lonely Planet, Thai National Parks (Ang Thong), Bangkok Airways, hotels.com (targi nocne), rome2rio i przewodnikach
+transferowych (czasy dojazdu). Godziny targów i zamknięcia parku warto co sezon zweryfikować.
+
 ## Publikacja
 
 Najprościej: [Vercel](https://vercel.com) → import repozytorium → ustaw zmienne z `.env.example` → deploy.

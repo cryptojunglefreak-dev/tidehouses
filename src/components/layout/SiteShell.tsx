@@ -1,4 +1,6 @@
+import { ScrollCompanion } from "@/components/guide/ScrollCompanion";
 import { FloatingWhatsApp } from "@/components/layout/FloatingWhatsApp";
+import { getGuide } from "@/content/guide";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -24,6 +26,7 @@ export function SiteShell({ lang, children }: { lang: Locale; children: React.Re
       </main>
       <SiteFooter lang={lang} />
       <FloatingWhatsApp />
+      <ScrollCompanion label={getGuide(lang).companion.label} hide={getGuide(lang).companion.hide} generic={getGuide(lang).companion.generic} />
       <RevealObserver />
       <JsonLd data={[organizationJsonLd(), websiteJsonLd(lang)]} />
     </LangProvider>

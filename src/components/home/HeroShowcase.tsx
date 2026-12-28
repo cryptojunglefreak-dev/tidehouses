@@ -95,6 +95,22 @@ export function HeroShowcase({
 
   const current = items[active];
 
+  // Only the photo on screen (and, once the page has loaded, the next one) is downloaded —
+  // the other slides load when their turn comes. Saves ~1.5 MB on the first visit.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (document.readyState === "complete") return setReady(true);
+    const on = () => setReady(true);
+    window.addEventListener("load", on, { once: true });
+    return () => window.removeEventListener("load", on);
+  }, []);
+  const [seen, setSeen] = useState<Set<string>>(() => new Set([all[0]?.slug]));
+  useEffect(() => {
+    const now = items[active]?.slug;
+    const next = ready ? items[(active + 1) % items.length]?.slug : undefined;
+    setSeen((s) => (s.has(now) && (!next || s.has(next)) ? s : new Set([...s, now, ...(next ? [next] : [])])));
+  }, [active, items, ready]);
+
   return (
     <section
       aria-labelledby="hero-title"
@@ -122,7 +138,7 @@ export function HeroShowcase({
         <h1 id="hero-title" className="type-display mx-auto max-w-4xl text-[clamp(2.75rem,1.4rem+5.2vw,6rem)]">
           {t.home.heroTitle}
         </h1>
-        <div className="relative mx-auto mt-44 max-w-3xl md:mt-32 xl:mt-16">
+        <div data-agent-home className="relative mx-auto mt-44 max-w-3xl md:mt-32 xl:mt-16">
           {/* the little agent walks around the chat and along the gallery below, talking in a speech bubble */}
           <WalkingAgent messages={t.home.agentBubbles} />
           <div className="relative z-10">
@@ -156,6 +172,7 @@ export function HeroShowcase({
                 i === active ? "scale-100 opacity-100" : "scale-[1.04] opacity-0",
               )}
             >
+              {seen.has(item.slug) && (
               <Image
                 src={item.image.src}
                 alt={i === active ? item.image.alt : ""}
@@ -169,6 +186,7 @@ export function HeroShowcase({
                 blurDataURL={item.image.blurDataURL}
                 className="object-cover"
               />
+              )}
             </div>
           ))}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />

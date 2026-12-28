@@ -7,6 +7,7 @@ import { Price } from "@/components/ui/Price";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { VisualTag } from "@/components/ui/VisualTag";
 import { IslandMap } from "@/components/maps/IslandMap";
+import { GuideSection } from "@/components/guide/GuideSection";
 import { getAreas, getProjectsFeaturedFirst } from "@/content";
 import { getDictionary, href, projectHref, type Locale } from "@/i18n";
 import { getImage } from "@/lib/images";
@@ -129,6 +130,10 @@ export function LocationsView({ lang }: { lang: Locale }) {
       </div>
       </div>
       ))}
+
+      <div className="border-t border-stone-200 bg-shell">
+        <GuideSection lang={lang} />
+      </div>
 
       <ContactSection lang={lang} title={t.locations.contactTitle} intro={t.locations.contactIntro} />
     </>

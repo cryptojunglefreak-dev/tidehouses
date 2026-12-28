@@ -79,7 +79,7 @@ export function ShareButton({ title, className }: { title: string; className?: s
 export function MobileActionBar({ projectName, slug, priceLabel }: { projectName: string; slug: string; priceLabel: string }) {
   const t = useT();
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[0.07] bg-shell/85 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
+    <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[0.07] bg-shell/85 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs text-muted">{projectName}</p>

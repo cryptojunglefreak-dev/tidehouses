@@ -6,6 +6,7 @@ import type { ImageKey } from "@/content/images.generated";
 import { getImage } from "@/lib/images";
 import { ButtonLink } from "../ui/Button";
 import { VisualTag } from "../ui/VisualTag";
+import { getGuide, sayAttr } from "@/content/guide";
 
 const areaImage: Record<string, ImageKey> = {
   bangrak: "bangrak-beach-apartments/aerial-beach",
@@ -23,7 +24,7 @@ export function AreasSection({ lang }: { lang: Locale }) {
   const areas = getAreas(lang);
   const projectsByNumber = getProjectsFeaturedFirst(lang);
   return (
-    <section aria-labelledby="okolice-tytul" className="bg-ocean text-white">
+    <section aria-labelledby="okolice-tytul" data-guide-say={sayAttr(getGuide(lang).companion.home.areas)} className="bg-ocean text-white">
       <div className="container-site py-24 md:py-32">
         <div className="mx-auto max-w-3xl text-center">
           <h2 id="okolice-tytul" className="type-display text-[clamp(2.1rem,1.4rem+2.6vw,3.75rem)]">
