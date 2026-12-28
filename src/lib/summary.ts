@@ -21,7 +21,11 @@ export interface ProjectSummary {
   priceFrom?: { thb: number; pln?: number; ownership: PriceKey };
   theme: ProjectTheme;
   image: { src: string; blurDataURL: string; alt: string };
+  /** Lines for the walking agent: facts from the offer's description that the card does not show. */
+  tips: string[];
 }
+
+const clip = (s: string, n = 190) => (s.length <= n ? s : `${s.slice(0, s.lastIndexOf(" ", n))}…`);
 
 export function toSummary(p: Project, _lang?: string): ProjectSummary {
   const img = getImage(p.cardImage);
@@ -41,6 +45,10 @@ export function toSummary(p: Project, _lang?: string): ProjectSummary {
     priceFrom: p.priceFrom,
     theme: p.theme,
     image: { src: img.src, blurDataURL: img.blurDataURL, alt: findProjectImage(p, p.cardImage)?.alt ?? p.title },
+    tips: p.highlights
+      .filter((h) => h.title !== p.tagline)
+      .slice(0, 4)
+      .map((h) => clip(`${h.title}. ${h.text}`)),
   };
 }
 

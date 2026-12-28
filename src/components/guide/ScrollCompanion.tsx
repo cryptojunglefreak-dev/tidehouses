@@ -202,15 +202,29 @@ export function ScrollCompanion({
     }
 
     /** What to say about an element: its own tip, else a line of the section it is in. */
+    function ownTip(own: Element) {
+      const raw = own.getAttribute("data-guide-tip") || "";
+      if (!raw.startsWith("[")) return raw;
+      try {
+        const list = (JSON.parse(raw) as unknown[]).filter((x): x is string => typeof x === "string");
+        if (!list.length) return "";
+        const i = seen.get(own) ?? 0;
+        seen.set(own, i + 1);
+        return list[i % list.length];
+      } catch {
+        return "";
+      }
+    }
+
     function tipAt(el: Element | null) {
       const own = el?.closest("[data-guide-tip]");
-      if (own) return { key: own, text: own.getAttribute("data-guide-tip") || "" };
+      if (own) return { key: own, text: ownTip(own) };
       const sec = el?.closest("[data-guide-say]") ?? null;
       return sec ? { key: sec, text: sectionTip(sec) } : null;
     }
 
     api.current.nextTip = () => {
-      const t = tipEl?.getAttribute("data-guide-tip");
+      const t = tipEl ? ownTip(tipEl) : "";
       speak(t && t !== sayText ? t : sectionTip(sectionEl), true);
     };
     api.current.context = () => {
@@ -280,8 +294,56 @@ export function ScrollCompanion({
       const text = (e as CustomEvent<{ text: string }>).detail?.text;
       if (text) speak(text, true);
     };
-    const overOn = () => (overUs = true);
-    const overOff = () => (overUs = false);
+
+    // --- keeping out of the cursor's way: he and his bubble stay at least KEEP px from it
+    const KEEP = 60;
+    let bw = 260;
+    let bh = 92;
+    /** His box and the bubble's box, for feet at (x, y) facing `f`. */
+    function boxes(x: number, y: number, s: number, f: number) {
+      const head = HEAD_PX * s;
+      const w = BASE_W * s * 0.5;
+      const agent = { l: x - w, r: x + w, t: y - head - 6, b: y };
+      const left = f === 1 ? x - 30 : x - bw + 30;
+      const bubbleBox = { l: left, r: left + bw, t: y - head - bh - 12, b: y - head - 4 };
+      return { agent, bubbleBox };
+    }
+    const distTo = (b: { l: number; r: number; t: number; b: number }, x: number, y: number) =>
+      Math.hypot(Math.max(b.l - x, 0, x - b.r), Math.max(b.t - y, 0, y - b.b));
+    function tooClose(x: number, y: number) {
+      // only his own body counts: the bubble is see-through for clicks, and the cursor must be able to reach "Ask me"
+      const { agent } = boxes(pos.x, pos.y, pos.s, facing);
+      return distTo(agent, x, y) < KEEP * 0.5;
+    }
+    /** Would he and his bubble keep their distance from the cursor standing at (x, y)? */
+    function spotOk(x: number, y: number, cx: number, cy: number, s: number) {
+      const { agent, bubbleBox } = boxes(x, y, s, x >= cx ? 1 : -1);
+      return distTo(agent, cx, cy) >= KEEP * 0.85 && distTo(bubbleBox, cx, cy) >= KEEP * 0.85;
+    }
+    /** Where to stand near the cursor: below it if there is room, else beside it; never on it. */
+    function spotNear(x: number, y: number, s: number) {
+      const head = HEAD_PX * s;
+      const minY = headerH() + head + bh + 24;
+      const maxY = vh - 12;
+      const right = x < vw - bw - 60;
+      const cands = [
+        // below: the bubble's top edge KEEP px under the cursor
+        { x: right ? x + 40 : x - 40, y: y + KEEP + bh + head + 12 },
+        // beside: bubble and agent fully to the right / left of the cursor
+        { x: right ? x + KEEP + 34 : x - KEEP - 34, y: y + head + 40 },
+        // above: the agent's feet KEEP px over the cursor
+        { x: right ? x + 40 : x - 40, y: y - KEEP },
+      ];
+      for (const c of cands) {
+        const cx = clamp(c.x, 40, vw - 40);
+        const cy = clamp(c.y, minY, maxY);
+        const f = cx >= x ? 1 : -1;
+        const { agent, bubbleBox } = boxes(cx, cy, s, f);
+        if (distTo(agent, x, y) >= KEEP && distTo(bubbleBox, x, y) >= KEEP) return { x: cx, y: cy };
+      }
+      // nowhere near is free (tiny window): the resting corner
+      return restSpot();
+    }
 
     let detectAt = 0;
     function frame(now: number) {
@@ -365,11 +427,9 @@ export function ScrollCompanion({
         if (chatRef.current) {
           target = { x: vw < 640 ? rest.x : 20 + 368 + 44, y: vh - bottomGap(), s: s0 };
         } else if (following && !hover && !overUs) {
-          const side = px > vw - 320 ? -1 : 1;
-          const tx = clamp(px + side * 58, 40, vw - 40);
-          const ty = clamp(py + 128, headerH() + HEAD_PX * s0 + 80, vh - 12);
-          // a dead zone: small cursor moves don't make him shuffle
-          if (Math.hypot(tx - pos.x, ty - pos.y) > 70) target = { x: tx, y: ty, s: s0 };
+          const t = spotNear(px, py, s0);
+          // stay put while the cursor only wanders a little — but only if he and his bubble still keep their distance
+          if (Math.hypot(t.x - target.x, t.y - target.y) > 90 || !spotOk(target.x, target.y, px, py, s0) || tooClose(px, py)) target = { ...t, s: s0 };
         } else if (!following) {
           target = { ...rest, s: s0 };
         }
@@ -427,11 +487,11 @@ export function ScrollCompanion({
       }
 
       // --- speech bubble and pose
-      const speaking = Boolean(sayText) && (clock < sayUntil || hover) && mode === "on" && !chatRef.current;
+      const speaking = Boolean(sayText) && (clock < sayUntil || hover) && mode === "on" && !chatRef.current && (!walking || !mouse);
       say = approach(say, speaking ? 1 : 0, speaking ? 9 : 10, dt);
       if (!speaking && say < 0.02 && sayText && clock > sayUntil) sayText = "";
       if (chatRef.current && !walking) facing = -1;
-      else if (speaking && !walking && mouse && px >= 0 && clock > faceHoldUntil) facing = px >= pos.x ? 1 : -1;
+      else if (speaking && !walking && mouse && px >= 0 && clock > faceHoldUntil) facing = pos.x >= px ? 1 : -1;
       const pointing = (speaking && !walking && clock - sayStart < 2400) || (chatRef.current && !walking);
       const aimUp = mouse && py >= 0 && py < pos.y - 60;
       armF = approach(armF, pointing ? (aimUp ? -34 : -12) : ARM_HANG + 14 * Math.sin(phase) * amp, pointing ? 7 : 12, dt);
@@ -448,6 +508,7 @@ export function ScrollCompanion({
     }
 
     let tabState = -2;
+    let fade = 1;
     function render(aimUp: boolean) {
       host!.style.opacity = opacity.toFixed(3);
       host!.style.transform = `translate(${(pos.x - BASE_W * ANCHOR_X).toFixed(1)}px, ${(pos.y - BASE_H * ANCHOR_Y).toFixed(1)}px) scale(${(pos.s * facing).toFixed(3)}, ${pos.s.toFixed(3)})`;
@@ -481,18 +542,21 @@ export function ScrollCompanion({
         el.style.pointerEvents = "none";
         return;
       }
-      el.style.pointerEvents = say > 0.5 ? "auto" : "none";
       if (txt && !reduce) {
         const shown = Math.min(sayText.length, Math.floor((clock - sayStart) / 22));
         const part = sayText.slice(0, shown);
         if (txt.textContent !== part) txt.textContent = part;
       }
-      const bw = el.offsetWidth;
-      const bh = el.offsetHeight;
+      bw = el.offsetWidth || bw;
+      bh = el.offsetHeight || bh;
       const prefLeft = facing === 1 ? pos.x - 30 : pos.x - bw + 30;
       const left = clamp(prefLeft, 10, Math.max(10, vw - bw - 10));
       const top = Math.max(headerH() + 6, pos.y - HEAD_PX * pos.s - bh - 12);
-      el.style.opacity = say.toFixed(3);
+      // the bubble never blocks a click: clicks go through it (only "Ask me" and × are buttons),
+      // and it fades when the cursor is over it so you can see what is underneath
+      const under = mouse && px >= left && px <= left + bw && py >= top && py <= top + bh && !hover;
+      fade = approach(fade, under ? 0.45 : 1, 12, 1 / 60);
+      el.style.opacity = (say * fade).toFixed(3);
       el.style.transform = `translate(${left.toFixed(1)}px, ${(top + 8 * (1 - say)).toFixed(1)}px) scale(${(0.92 + 0.08 * say).toFixed(3)})`;
       el.style.transformOrigin = `${(pos.x - left).toFixed(0)}px 100%`;
       if (tail.current) tail.current.style.left = `${clamp(pos.x - left, 18, bw - 18).toFixed(1)}px`;
@@ -507,10 +571,11 @@ export function ScrollCompanion({
       overUs = false;
       sayUntil = Math.max(sayUntil, clock + 1800);
     };
-    bub.addEventListener("pointerenter", onEnter);
-    bub.addEventListener("pointerleave", onLeave);
-    host.addEventListener("pointerenter", overOn);
-    host.addEventListener("pointerleave", overOff);
+    const hot = Array.from(bub.querySelectorAll<HTMLElement>("[data-hot]"));
+    hot.forEach((h) => {
+      h.addEventListener("pointerenter", onEnter);
+      h.addEventListener("pointerleave", onLeave);
+    });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
     window.addEventListener("pointermove", onPointer, { passive: true });
@@ -519,10 +584,10 @@ export function ScrollCompanion({
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
-      bub.removeEventListener("pointerenter", onEnter);
-      bub.removeEventListener("pointerleave", onLeave);
-      host.removeEventListener("pointerenter", overOn);
-      host.removeEventListener("pointerleave", overOff);
+      hot.forEach((h) => {
+        h.removeEventListener("pointerenter", onEnter);
+        h.removeEventListener("pointerleave", onLeave);
+      });
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointer);
@@ -548,27 +613,36 @@ export function ScrollCompanion({
   return (
     <>
       <span ref={live} aria-live="polite" className="sr-only" />
-      <div ref={bubble} data-companion-bubble className="fixed top-0 left-0 z-30 w-max max-w-[min(15rem,calc(100vw-1.5rem))] opacity-0 will-change-transform sm:max-w-[17.5rem]" style={{ pointerEvents: "none" }}>
-        <div className="relative rounded-[1.05rem] bg-white text-start text-ink shadow-[0_16px_38px_-14px_rgb(11_42_54/0.55)] ring-1 ring-ink/[0.07]">
-          <button type="button" onClick={openChat} tabIndex={-1} className="group block w-full rounded-[1.05rem] py-2.5 ps-3.5 pe-8 text-start">
-            <span className="relative block text-[0.8125rem] leading-snug font-[520] sm:text-[0.875rem]">
-              <span ref={sizer} aria-hidden="true" className="invisible block" />
-              <span ref={bubbleText} aria-hidden="true" className="absolute inset-0" />
-            </span>
-            <span className="mt-1.5 flex items-center gap-1 text-[0.75rem] font-[600] text-tide group-hover:underline">
-              {askLabel}
-              <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" className="rtl:rotate-180">
-                <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
+      <div
+        ref={bubble}
+        data-companion-bubble
+        className="pointer-events-none fixed top-0 left-0 z-30 w-max max-w-[min(15rem,calc(100vw-1.5rem))] opacity-0 will-change-transform sm:max-w-[17.5rem]"
+      >
+        <div className="relative rounded-[1.05rem] bg-white py-2.5 ps-3.5 pe-8 text-start text-ink shadow-[0_16px_38px_-14px_rgb(11_42_54/0.55)] ring-1 ring-ink/[0.07]">
+          <span className="relative block text-[0.8125rem] leading-snug font-[520] sm:text-[0.875rem]">
+            <span ref={sizer} aria-hidden="true" className="invisible block" />
+            <span ref={bubbleText} aria-hidden="true" className="absolute inset-0" />
+          </span>
+          <button
+            type="button"
+            data-hot
+            onClick={openChat}
+            tabIndex={-1}
+            className="pointer-events-auto mt-1.5 -ms-1.5 inline-flex h-7 items-center gap-1 rounded-full px-1.5 text-[0.75rem] font-[600] text-tide transition-colors hover:bg-tide/10"
+          >
+            {askLabel}
+            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" className="rtl:rotate-180">
+              <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
           <button
             type="button"
+            data-hot
             onClick={dismiss}
             aria-label={hide}
             title={hide}
             tabIndex={-1}
-            className="absolute top-1.5 end-1.5 grid h-6 w-6 place-items-center rounded-full text-muted transition-colors hover:bg-stone-100 hover:text-ink"
+            className="pointer-events-auto absolute top-1.5 end-1.5 grid h-6 w-6 place-items-center rounded-full text-muted transition-colors hover:bg-stone-100 hover:text-ink"
           >
             <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
@@ -587,7 +661,8 @@ export function ScrollCompanion({
         aria-label={`${label} — ${askLabel}`}
         aria-expanded={chat}
         onClick={() => (chat ? closeChatFn() : openChat())}
-        className="fixed top-0 left-0 z-30 cursor-pointer opacity-0 [visibility:hidden] focus-visible:outline-offset-[-10px]"
+        // with a mouse, clicks go through him to the page (he never blocks a button); on touch screens tap him to chat
+        className="fixed top-0 left-0 z-30 cursor-pointer opacity-0 [visibility:hidden] focus-visible:outline-offset-[-10px] [@media(hover:hover)_and_(pointer:fine)]:pointer-events-none"
         style={{ width: BASE_W, height: BASE_H, transformOrigin: `${ANCHOR_X * 100}% ${ANCHOR_Y * 100}%` }}
       >
         <AgentSvg r={r} uid={uid} />
