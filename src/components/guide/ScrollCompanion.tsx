@@ -1,31 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import {
-  AgentSvg,
-  ANCHOR_X,
-  ANCHOR_Y,
-  applyPose,
-  approach,
-  ARM_HANG,
-  BASE_H,
-  BASE_W,
-  clamp,
-  HEAD_PX,
-  useAgentRig,
-} from "@/components/agent/figure";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AgentFigure, ANCHOR_X, ANCHOR_Y, approach, BASE_H, BASE_W, clamp, HALF_W, HEAD_PX, STEP_PX } from "@/components/agent/figure";
+import { FigureView, yawFor } from "@/components/agent3d/stage";
+import { blinkAt, BLINK_MS } from "@/components/home/HouseAgent";
+import { useLang } from "@/i18n/LangProvider";
+import { pictureOf } from "./events";
 import { useRoutePath } from "@/lib/preview";
 import { MiniChat } from "./MiniChat";
 
 const HIDDEN_KEY = "kv-agent-hidden";
 
 /**
- * The same little agent as in the hero, keeping the visitor company on the rest of the page.
+ * The same 3D agent as in the hero, keeping the visitor company on the rest of the page.
  *
  * - With a mouse he strolls after the cursor and stops a little below it; when the cursor rests on
  *   something, he says a line about it: a place in the island guide, an offer, a section.
  *   Tips come from the page itself: `data-guide-tip` (one element) or `data-guide-say` (a section,
- *   JSON array of lines).
+ *   JSON array of lines). His tablet then shows the picture of that offer or place.
  * - On touch screens he stands in the bottom corner, jogs in place while the page scrolls and talks
  *   about the section in view.
  * - Clicking his speech bubble (or him) opens a small chat with the Koh Villa Agent.
@@ -50,8 +42,9 @@ export function ScrollCompanion({
   generic: string[];
   areas: string[];
 }) {
-  const r = useAgentRig();
-  const uid = useId().replace(/:/g, "");
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const still = useRef<HTMLImageElement>(null);
+  const lang = useLang();
   const wrap = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const bubbleText = useRef<HTMLSpanElement>(null);
@@ -95,21 +88,22 @@ export function ScrollCompanion({
     if (hidden) return;
     const host = wrap.current;
     const bub = bubble.current;
-    if (!host || !bub) return;
+    if (!host || !bub || !canvas.current) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mouse = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
     // --- layout
     let vw = window.innerWidth;
     let vh = window.innerHeight;
-    const scaleFor = () => (vw < 640 ? 0.27 : 0.34);
+    const scaleFor = () => (vw < 640 ? 0.37 : 0.5);
+    const view = new FigureView(canvas.current, still.current, BASE_W * 0.56, BASE_H * 0.56, lang);
     const bottomGap = () => {
       // the offer pages' fixed action bar on phones (fixed elements have no offsetParent, so measure it)
       const bar = document.querySelector<HTMLElement>("[data-bottom-bar]");
       const h = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().height : 0;
       return Math.max(14, h + 10) + (vw < 640 ? 4 : 12);
     };
-    const restSpot = () => ({ x: 34 + BASE_W * scaleFor() * 0.25, y: vh - bottomGap() });
+    const restSpot = () => ({ x: 12 + HALF_W * scaleFor(), y: vh - bottomGap() });
     const headerH = () => document.querySelector("header")?.getBoundingClientRect().bottom ?? 64;
 
     // --- state
@@ -124,12 +118,15 @@ export function ScrollCompanion({
     let faceHoldUntil = 0;
     let phase = 0;
     let amp = 0;
-    let lean = 0;
-    let armF = ARM_HANG;
-    let finger = 0;
-    let smile = 0.3;
-    let bulb = 0;
-    let bulbStart = -1;
+    let yaw = 0;
+    let show = 0;
+    let offer = 0;
+    let talk = 0;
+    let smile = 0.7;
+    let lookX = 0;
+    let lookY = 0;
+    let card = 0;
+    let gesture: "show" | "offer" = "show";
     let blinkUntil = 0;
     let nextBlink = 1500;
     let clock = 0;
@@ -154,6 +151,7 @@ export function ScrollCompanion({
     let sayStart = 0;
     let sayUntil = 0;
     let pendingText = "";
+    let pendingImg: string | undefined;
     let pendingAt = 0;
     let hover = false;
     let sectionEl: Element | null = null;
@@ -174,10 +172,11 @@ export function ScrollCompanion({
       }
     };
 
-    function speak(text: string, urgent = false) {
+    function speak(text: string, urgent = false, img?: string) {
       if (!text || chatRef.current) return;
       if (mode !== "on" || (!urgent && (walking || clock - lastScrollAt < 450))) {
         pendingText = text;
+        pendingImg = img;
         pendingAt = clock;
         return;
       }
@@ -185,7 +184,12 @@ export function ScrollCompanion({
       sayStart = clock;
       sayUntil = clock + Math.max(5600, 2600 + text.length * 60);
       lastTipAt = clock;
-      bulbStart = clock;
+      // the picture of what he talks about on the tablet; otherwise his questions, now and then the house
+      const t = clock / 1000;
+      if (img) view.tablet({ kind: "photo", src: img }, t);
+      else view.tablet({ kind: "ask", i: card }, t);
+      gesture = img || card % 3 !== 2 ? "show" : "offer";
+      card++;
       if (sizer.current) sizer.current.textContent = text;
       if (bubbleText.current) bubbleText.current.textContent = reduce ? text : "";
       if (live.current) live.current.textContent = text;
@@ -218,14 +222,14 @@ export function ScrollCompanion({
 
     function tipAt(el: Element | null) {
       const own = el?.closest("[data-guide-tip]");
-      if (own) return { key: own, text: ownTip(own) };
+      if (own) return { key: own, text: ownTip(own), img: pictureOf(own) };
       const sec = el?.closest("[data-guide-say]") ?? null;
-      return sec ? { key: sec, text: sectionTip(sec) } : null;
+      return sec ? { key: sec, text: sectionTip(sec), img: undefined } : null;
     }
 
     api.current.nextTip = () => {
       const t = tipEl ? ownTip(tipEl) : "";
-      speak(t && t !== sayText ? t : sectionTip(sectionEl), true);
+      speak(t && t !== sayText ? t : sectionTip(sectionEl), true, t && tipEl ? pictureOf(tipEl) : undefined);
     };
     api.current.context = () => {
       const own = tipEl?.closest("[data-guide-page]")?.getAttribute("data-guide-page");
@@ -260,7 +264,7 @@ export function ScrollCompanion({
       from = { ...pos };
       if (m === "enter" && prev === "off") {
         const rest = restSpot();
-        from = reduce ? { ...rest, s: scaleFor() } : { x: rest.x, y: headerH() + 90, s: 0.5 };
+        from = reduce ? { ...rest, s: scaleFor() } : { x: rest.x, y: headerH() + HEAD_PX * 0.56 + 20, s: 0.56 };
         Object.assign(pos, from);
         vel.x = vel.y = 0;
         walking = false;
@@ -291,8 +295,8 @@ export function ScrollCompanion({
       if (!e.relatedTarget) pointerInside = false;
     };
     const onSay = (e: Event) => {
-      const text = (e as CustomEvent<{ text: string }>).detail?.text;
-      if (text) speak(text, true);
+      const d = (e as CustomEvent<{ text: string; img?: string }>).detail;
+      if (d?.text) speak(d.text, true, d.img);
     };
 
     // --- keeping out of the cursor's way: he and his bubble stay at least KEEP px from it
@@ -302,7 +306,7 @@ export function ScrollCompanion({
     /** His box and the bubble's box, for feet at (x, y) facing `f`. */
     function boxes(x: number, y: number, s: number, f: number) {
       const head = HEAD_PX * s;
-      const w = BASE_W * s * 0.5;
+      const w = HALF_W * s;
       const agent = { l: x - w, r: x + w, t: y - head - 6, b: y };
       const left = f === 1 ? x - 30 : x - bw + 30;
       const bubbleBox = { l: left, r: left + bw, t: y - head - bh - 12, b: y - head - 4 };
@@ -330,12 +334,14 @@ export function ScrollCompanion({
         // below: the bubble's top edge KEEP px under the cursor
         { x: right ? x + 40 : x - 40, y: y + KEEP + bh + head + 12 },
         // beside: bubble and agent fully to the right / left of the cursor
-        { x: right ? x + KEEP + 34 : x - KEEP - 34, y: y + head + 40 },
+        { x: right ? x + KEEP + HALF_W * s + 4 : x - KEEP - HALF_W * s - 4, y: y + head + 40 },
+        { x: right ? x + KEEP + HALF_W * s + 4 : x - KEEP - HALF_W * s - 4, y: y + head * 0.5 },
         // above: the agent's feet KEEP px over the cursor
         { x: right ? x + 40 : x - 40, y: y - KEEP },
       ];
       for (const c of cands) {
-        const cx = clamp(c.x, 40, vw - 40);
+        const side = HALF_W * s + 4;
+        const cx = clamp(c.x, side, vw - side);
         const cy = clamp(c.y, minY, maxY);
         const f = cx >= x ? 1 : -1;
         const { agent, bubbleBox } = boxes(cx, cy, s, f);
@@ -383,7 +389,7 @@ export function ScrollCompanion({
             if (tip && tip.text && clock - pointerMovedAt > 600 && clock - lastTipAt > 2500 && (tip.key !== lastKey || clock - lastKeyAt > 14000)) {
               lastKey = tip.key;
               lastKeyAt = clock;
-              speak(tip.text);
+              speak(tip.text, false, tip.img);
             }
           }
         } else {
@@ -416,7 +422,7 @@ export function ScrollCompanion({
         const u = clamp((clock - modeT) / d);
         opacity = 1 - u;
         if (!reduce) {
-          const ny = from.y + (headerH() + 60 - from.y) * u * u;
+          const ny = from.y + (headerH() + HEAD_PX * 0.5 - from.y) * u * u;
           moved = Math.abs(ny - pos.y);
           pos.y = ny;
         }
@@ -440,7 +446,7 @@ export function ScrollCompanion({
         if (!walking && dist > 8) walking = true;
         if (walking && dist < 3) walking = false;
         // speed: a stroll, a run when far away; slows down on arrival
-        const maxV = reduce ? 160 : dist > 420 ? 520 : 240;
+        const maxV = reduce ? 130 : dist > 420 ? 430 : 185;
         const wantV = walking ? Math.min(maxV, dist * 3.2) : 0;
         const ux = dist > 0.01 ? dx / dist : 0;
         const uy = dist > 0.01 ? dy / dist : 0;
@@ -460,7 +466,7 @@ export function ScrollCompanion({
         if (pendingText && !walking && clock - lastScrollAt > 450) {
           const t = pendingText;
           pendingText = "";
-          if (clock - pendingAt < 7000) speak(t, true);
+          if (clock - pendingAt < 7000) speak(t, true, pendingImg);
         }
       }
 
@@ -468,12 +474,12 @@ export function ScrollCompanion({
       const speed = moved / Math.max(dt, 1e-3);
       scrollV = approach(scrollV, 0, 4, dt);
       const jog = reduce || mouse ? 0 : clamp(scrollV / 1100) * 0.8; // touch: jog in place while the page scrolls
-      const walkAmt = clamp(speed / 150);
-      const gait = Math.max(walkAmt, jog, mode === "enter" ? 1 : 0);
-      const stepHz = 1.6 + Math.min(3.4, speed / 110) + jog * 2.2;
-      if (gait > 0.05) phase += dt * Math.PI * 2 * stepHz;
-      amp = approach(amp, gait * (speed > 380 ? 1.45 : 1.15), 9, dt);
-      lean = approach(lean, clamp(speed / 520) * 8 + jog * 4, 6, dt);
+      const walkAmt = clamp(speed / 90);
+      const gait = Math.max(walkAmt * (1 + 0.3 * clamp((speed - 190) / 200)), jog);
+      // one step per step length, so the feet don't slide; capped so a run doesn't turn into a blur
+      const steps = Math.min(4.4, speed / (STEP_PX * pos.s * Math.max(0.55, gait))) + jog * 3.2;
+      if (gait > 0.03) phase += dt * Math.PI * steps;
+      amp = approach(amp, gait, 9, dt);
 
       // facing: follows the walk, with hysteresis so he never flickers
       if (clock > faceHoldUntil) {
@@ -492,43 +498,36 @@ export function ScrollCompanion({
       if (!speaking && say < 0.02 && sayText && clock > sayUntil) sayText = "";
       if (chatRef.current && !walking) facing = -1;
       else if (speaking && !walking && mouse && px >= 0 && clock > faceHoldUntil) facing = pos.x >= px ? 1 : -1;
-      const pointing = (speaking && !walking && clock - sayStart < 2400) || (chatRef.current && !walking);
-      const aimUp = mouse && py >= 0 && py < pos.y - 60;
-      armF = approach(armF, pointing ? (aimUp ? -34 : -12) : ARM_HANG + 14 * Math.sin(phase) * amp, pointing ? 7 : 12, dt);
-      finger = approach(finger, pointing ? 1 : 0, 9, dt);
-      const idea = clock - bulbStart < 900;
-      bulb = approach(bulb, idea ? 1 : 0, idea ? 14 : 4, dt);
-      smile = approach(smile, speaking || chatRef.current ? 1 : walking ? 0.6 : 0.3, 6, dt);
+      const standing = !walking && mode === "on";
+      const turn = speed > 25 && mode !== "on" ? 0 : speed > 25 ? yawFor(vel.x, vel.y) : chatRef.current ? -0.55 : mouse && px >= 0 && following ? clamp((px - pos.x) / 500, -0.4, 0.4) : 0.18;
+      yaw = approach(yaw, turn, 5.5, dt);
+      const busyHands = standing && speaking && clock - sayStart < 4200;
+      show = approach(show, busyHands && gesture === "show" ? 1 : chatRef.current && standing ? 0.6 : 0, 5, dt);
+      offer = approach(offer, busyHands && gesture === "offer" ? 1 : 0, 4, dt);
+      talk = approach(talk, speaking && clock - sayStart < sayText.length * 22 + 700 ? 1 : 0, 9, dt);
+      smile = approach(smile, speaking || chatRef.current ? 1 : walking ? 0.7 : 0.85, 6, dt);
+      const hy = pos.y - HEAD_PX * pos.s * 0.85;
+      const seeX = following && px >= 0 ? clamp((px - pos.x) / 260, -1, 1) : chatRef.current ? -0.9 : 0;
+      const seeY = following && px >= 0 ? clamp((hy - py) / 260, -1, 1) : 0;
+      lookX = approach(lookX, clamp(seeX * (walking ? 0.5 : 1) - yaw * 0.55, -1, 1), 6, dt);
+      lookY = approach(lookY, seeY * (walking ? 0.5 : 1), 6, dt);
       if (clock > nextBlink) {
-        blinkUntil = clock + 140;
+        blinkUntil = clock + BLINK_MS;
         nextBlink = clock + 2200 + Math.random() * 3000;
       }
 
-      render(aimUp);
+      render();
     }
 
     let tabState = -2;
     let fade = 1;
-    function render(aimUp: boolean) {
+    function render() {
       host!.style.opacity = opacity.toFixed(3);
-      host!.style.transform = `translate(${(pos.x - BASE_W * ANCHOR_X).toFixed(1)}px, ${(pos.y - BASE_H * ANCHOR_Y).toFixed(1)}px) scale(${(pos.s * facing).toFixed(3)}, ${pos.s.toFixed(3)})`;
-      applyPose(r, {
-        phase,
-        amp,
-        clock,
-        hop: 0,
-        armF,
-        finger,
-        tilt: 0,
-        lookX: amp * 0.9,
-        lookY: aimUp ? -1.2 : 0,
-        smile,
-        think: 0,
-        bulb,
-        bulbStart,
-        blinkUntil,
-        lean,
-      });
+      host!.style.transform = `translate(${(pos.x - BASE_W * ANCHOR_X).toFixed(1)}px, ${(pos.y - BASE_H * ANCHOR_Y).toFixed(1)}px) scale(${pos.s.toFixed(3)})`;
+      view.draw(
+        { t: clock / 1000, yaw, phase, walk: amp, lookX, lookY, smile, talk, blink: blinkAt(clock, blinkUntil), show, offer, think: 0, hop: 0 },
+        amp < 0.05 && talk < 0.05,
+      );
 
       const el = bub!;
       const txt = bubbleText.current;
@@ -665,7 +664,7 @@ export function ScrollCompanion({
         className="fixed top-0 left-0 z-30 cursor-pointer opacity-0 [visibility:hidden] focus-visible:outline-offset-[-10px] [@media(hover:hover)_and_(pointer:fine)]:pointer-events-none"
         style={{ width: BASE_W, height: BASE_H, transformOrigin: `${ANCHOR_X * 100}% ${ANCHOR_Y * 100}%` }}
       >
-        <AgentSvg r={r} uid={uid} />
+        <AgentFigure canvas={canvas} still={still} />
       </button>
       <MiniChat open={chat} onClose={closeChatFn} areas={areas} hello={hello} closeLabel={closeChat} page={page} bottom={chatBottom} />
     </>

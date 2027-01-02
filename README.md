@@ -149,6 +149,16 @@ Zdjęcia miejsc (`public/images/guide/`, źródła w `assets/source/guide/`) poc
 licencjach CC BY / CC BY-SA; autor, licencja i link do źródła są w `src/content/guide/photos.generated.ts` i pod
 każdym zdjęciem na stronie. Miejsca bez pewnego zdjęcia z tego właśnie miejsca zostają bez zdjęcia.
 
+## Postać 3D (agent)
+
+- Model powstaje w Blenderze ze skryptu `tools/agent3d/build.py` (`pip install bpy scikit-image scipy`, potem
+  `python3 tools/agent3d/build.py`), według obrazka referencyjnego. Wynik: `src/components/agent3d/agent.model.json`.
+- `src/components/agent3d/rig.ts` renderuje go na żywo (three.js): światło, materiały, chód, mimika, wzrok.
+  `tablet.ts` rysuje ekran tabletu: pytania w 7 językach, zdjęcie oferty lub miejsca, o którym mówi, „myślenie”, pomysł.
+- `stage.ts` wczytuje silnik i model dopiero po załadowaniu strony, gdy przeglądarka jest wolna (ok. 450 kB).
+  Do tego czasu, przy oszczędzaniu danych i bez WebGL widać nieruchomy obrazek `public/images/agent/agent-still.webp`.
+- Wzdłuż czatu prowadzi go `HouseAgent.tsx`, po reszcie strony `ScrollCompanion.tsx`; rozmiary są w `agent/figure.tsx`.
+
 ## Publikacja
 
 Najprościej: [Vercel](https://vercel.com) → import repozytorium → ustaw zmienne z `.env.example` → deploy.

@@ -75,7 +75,7 @@ export function IslandGuide({
   const current = items.find((i) => i.id === sel) ?? list[0];
   const idx = Math.max(0, list.findIndex((i) => i.id === current.id));
 
-  const say = (item: GuideItem) => agentSay(item.say);
+  const say = (item: GuideItem) => agentSay(item.say, item.photo?.src);
 
   function choose(id: string, opts: { reveal?: boolean } = {}) {
     const item = items.find((i) => i.id === id);
@@ -150,6 +150,7 @@ export function IslandGuide({
               type="button"
               onClick={() => choose(i.id, { reveal: true })}
               data-guide-tip={i.say}
+                  data-guide-img={i.photo?.src}
               aria-current={i.id === current.id ? "true" : undefined}
               className={cn(
                 "h-8 rounded-full px-3 text-[0.8125rem] transition-colors",
@@ -230,6 +231,7 @@ export function IslandGuide({
                   aria-label={i.name}
                   aria-pressed={on}
                   data-guide-tip={i.say}
+                  data-guide-img={i.photo?.src}
                   onClick={() => choose(i.id, { reveal: true })}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {

@@ -1,55 +1,48 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
-import { AgentSvg, ANCHOR_X, ANCHOR_Y, applyPose, approach, ARM_HANG, BASE_H, BASE_W, backOut, clamp, HEAD_PX, useAgentRig } from "@/components/agent/figure";
+import { useEffect, useRef } from "react";
+import { AgentFigure, ANCHOR_X, ANCHOR_Y, approach, BASE_H, BASE_W, clamp, HALF_W, HEAD_PX, STEP_PX } from "@/components/agent/figure";
+import { FigureView, yawFor } from "@/components/agent3d/stage";
+import { useLang } from "@/i18n/LangProvider";
 
 /**
- * "Mr. Koh Villa" — a small agent in a white palm-print shirt whose head is our logo mark
- * (the roof sits on top like a hat). The face is just two eyes and one line of a mouth that moves
- * between a calm and a smiling expression.
+ * The 3D agent walking around the Koh Villa Agent chat in the hero. Now and then he stops: holds out
+ * his tablet, lifts the little house, thinks, gets an idea (both visible on the tablet), and says a line
+ * in a speech bubble. On narrow screens he walks along the top edge of the chat only.
  *
- * He walks around the Koh Villa Agent chat: in front of it he is bigger, behind it smaller
- * (and hidden by the glass). Now and then he stops to point at the chat, thinks (little thought
- * clouds rise) and gets an idea (a light bulb lights up above him). On narrow screens he walks
- * along the top edge of the chat instead.
- *
- * Everything is driven by one requestAnimationFrame loop that writes SVG attributes directly
- * (no React re-renders). It pauses off-screen and in a hidden tab; with reduced motion he walks
- * more slowly, without hopping.
+ * One requestAnimationFrame loop moves him and poses the figure (no React re-renders). It pauses
+ * off-screen and in a hidden tab; with reduced motion he walks more slowly, without hopping.
  */
 
-const SPEED = 125; // px/s at scale 1
-const STRIDE = 34; // px per step at scale 1
+const SPEED = 150; // px/s at scale 1
 
 type Pt = { x: number; y: number; s: number };
 type Act = "point" | "think" | "idea" | "smile";
-type Step = { walk: Pt } | { act: Act; ms: number; face?: 1 | -1; aim?: number; say?: boolean };
+type Step = { walk: Pt } | { act: Act; ms: number; face?: 1 | -1; say?: boolean };
 
-/** The tour around the chat box (W × H), relative to the box's top-left corner. */
 /** The gallery below the chat, relative to the chat box: its top edge and horizontal extent. */
 type Ledge = { top: number; left: number; right: number };
 
 /**
- * The tour, relative to the chat box (W × H). On wide screens he walks along the top edge of the chat,
- * steps down beside it, strolls along the top edge of the project gallery below (bigger — closer to
- * the viewer) and climbs back up on the other side. On narrow screens there is no room beside the
+ * The tour, relative to the chat box (W × H). On wide screens he stands big beside the chat, crosses its
+ * top edge (smaller — farther away), steps down on the other side, strolls along the top edge of the
+ * project gallery below and returns. On narrow screens there is no room beside the
  * chat, so he stays on its top edge. He is always in front, never hidden.
  */
 function buildRoute(W: number, H: number, wide: boolean, ledge?: Ledge): { start: Pt; steps: Step[] } {
-  const aim = 50;
   if (!wide) {
-    const s = W < 600 ? 0.38 : 0.5;
+    const s = W < 600 ? 0.4 : 0.5;
     const at = (f: number): Pt => ({ x: W * f, y: 3, s });
     return {
       start: at(0.13),
       steps: [
-        { act: "point", ms: 4200, face: 1, aim, say: true },
+        { act: "point", ms: 4200, face: 1, say: true },
         { act: "think", ms: 2600, face: 1 },
         { act: "idea", ms: 1700, face: 1 },
         { walk: at(0.5) },
         { act: "smile", ms: 4000, say: true },
         { walk: at(0.87) },
-        { act: "point", ms: 4200, face: -1, aim, say: true },
+        { act: "point", ms: 4200, face: -1, say: true },
         { act: "think", ms: 2400, face: -1 },
         { act: "idea", ms: 1600, face: -1 },
         { walk: at(0.66) },
@@ -58,46 +51,39 @@ function buildRoute(W: number, H: number, wide: boolean, ledge?: Ledge): { start
       ],
     };
   }
-  const sTop = 0.6;
-  const sSide = 0.76;
-  const sLow = 0.92;
+  const sTop = 0.5;
+  const sBig = 0.86;
   const top = (x: number): Pt => ({ x, y: 3, s: sTop });
-  const TL = top(W * 0.13);
-  const TM = top(W * 0.5);
-  const TR = top(W * 0.87);
-  const TRc = top(W + 34);
-  const TLc = top(-34);
-  const SR = { x: W + 78, y: H - 2, s: sSide };
-  const SL = { x: -78, y: H - 2, s: sSide };
+  const side = HALF_W * sBig + 14;
+  const SL = { x: -side, y: H + 4, s: sBig };
+  const SR = { x: W + side, y: H + 4, s: sBig };
+  // he stops beside the chat, where there is room for him and his bubble; the top edge he only crosses
   const steps: Step[] = [
-    { act: "point", ms: 4200, face: 1, aim, say: true },
+    { act: "point", ms: 4600, face: 1, say: true },
     { act: "think", ms: 2600, face: 1 },
-    { act: "idea", ms: 1700, face: 1 },
-    { walk: TM },
-    { act: "smile", ms: 3800, say: true },
-    { walk: TR },
-    { walk: TRc },
+    { act: "idea", ms: 1900, face: 1 },
+    { act: "smile", ms: 3800, face: 1, say: true },
+    { walk: top(-30) },
+    { walk: top(W * 0.5) },
+    { walk: top(W + 30) },
     { walk: SR },
-    { act: "point", ms: 3800, face: -1, say: true },
+    { act: "point", ms: 4600, face: -1, say: true },
   ];
   if (ledge) {
     const y = ledge.top + 3;
-    const GR = { x: Math.min(ledge.right - 90, W + 170), y, s: sLow };
-    const GM = { x: W * 0.5, y, s: sLow };
-    const GL = { x: Math.max(ledge.left + 90, -170), y, s: sLow };
-    steps.push(
-      { walk: GR },
-      { act: "smile", ms: 3800, say: true },
-      { walk: GM },
-      { act: "think", ms: 2600 },
-      { act: "idea", ms: 1700 },
-      { walk: GL },
-      { act: "smile", ms: 3600, say: true },
-    );
+    const GR = { x: Math.min(ledge.right - 90, W + 170), y, s: sBig };
+    const GM = { x: W * 0.5, y, s: sBig };
+    const GL = { x: Math.max(ledge.left + 90, -170), y, s: sBig };
+    steps.push({ walk: GR }, { act: "smile", ms: 3800, say: true }, { walk: GM }, { act: "think", ms: 2400 }, { act: "idea", ms: 1700 }, { walk: GL }, { walk: SL });
+  } else {
+    steps.push({ act: "think", ms: 2400, face: -1 }, { act: "idea", ms: 1700, face: -1 }, { walk: top(W + 30) }, { walk: top(-30) }, { walk: SL });
   }
-  steps.push({ walk: SL }, { act: "point", ms: 3800, face: 1, say: true }, { walk: TLc }, { walk: TL });
-  return { start: TL, steps };
+  return { start: SL, steps };
 }
+
+/** Lids closing and opening over BLINK_MS. */
+export const BLINK_MS = 190;
+export const blinkAt = (clock: number, until: number) => (clock < until ? Math.sin(Math.PI * clamp(1 - (until - clock) / BLINK_MS)) : 0);
 
 const easeInOutSine = (u: number) => 0.5 - 0.5 * Math.cos(Math.PI * u);
 
@@ -108,15 +94,17 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
   const tail = useRef<HTMLSpanElement>(null);
   const msgs = useRef(messages);
   msgs.current = messages;
-  const uid = useId().replace(/:/g, "");
   const wrap = useRef<HTMLDivElement>(null);
-  const r = useAgentRig();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const still = useRef<HTMLImageElement>(null);
+  const lang = useLang();
 
 
   useEffect(() => {
     const host = wrap.current;
     const box = host?.parentElement;
-    if (!host || !box) return;
+    if (!host || !box || !canvas.current) return;
+    const view = new FigureView(canvas.current, still.current, BASE_W * 0.86, BASE_H * 0.86, lang);
     // With "reduce motion" on (common on iPhones) he still walks — the site owner wants him alive —
     // but slower, without the hop, and the bubble text appears at once instead of typing.
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -135,18 +123,25 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
     let facing = 1;
     let phase = 0;
     let amp = 0;
-    let armF = ARM_HANG;
-    let finger = 0;
-    let smile = 0.2;
-    let smileBurstUntil = 0;
-    let nextSmileBurst = 4000;
+    let yaw = 0;
+    let show = 0;
+    let offer = 0;
+    let talk = 0;
+    let smile = 0.6;
     let think = 0;
-    let bulb = 0;
-    let bulbStart = -1;
     let hop = 0;
-    let tilt = 0;
     let lookX = 0;
     let lookY = 0;
+    let vx = 0;
+    let vy = 0;
+    let card = 0;
+    let mx = -1;
+    let my = -1;
+    const onPointer = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      mx = e.clientX;
+      my = e.clientY;
+    };
     let nextBlink = 1800;
     let blinkUntil = 0;
     let visible = true;
@@ -157,8 +152,10 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
     let sayStart = -1;
     let sayText = "";
     let msgIdx = 0;
+    let frames = 0;
     let ledge: Ledge | undefined;
     let vpLeft = 0;
+    let boxTop = 0;
     let lastTyped = -1e9;
     const onType = () => {
       lastTyped = performance.now();
@@ -168,6 +165,7 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
 
     function layout() {
       const rect = box!.getBoundingClientRect();
+      boxTop = rect.top;
       const nextWide = rect.left >= 210;
       const g = box!.closest("section")?.querySelector<HTMLElement>("[data-agent-ledge]")?.getBoundingClientRect();
       const nextLedge = g && g.width > 0 ? { top: g.top - rect.top, left: g.left - rect.left, right: g.right - rect.left } : undefined;
@@ -223,10 +221,10 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
           sayStart = clock;
           if (bubbleText.current) bubbleText.current.textContent = "";
         }
-        if (step.act === "idea") {
-          bulbStart = clock;
-          hop = reduce ? 0 : 1;
-        }
+        if (step.act === "idea") hop = reduce ? 0 : 1;
+        const t = clock / 1000;
+        if (step.act === "idea" || step.act === "think") view.tablet({ kind: step.act }, t);
+        else view.tablet({ kind: "ask", i: card++ }, t);
       }
     }
 
@@ -237,11 +235,11 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
       if (!visible || document.visibilityState !== "visible") return;
       clock += dt * 1000;
       if (!W) layout();
+      if (frames++ % 12 === 0) boxTop = box!.getBoundingClientRect().top;
 
       const step = route.steps[stepIdx];
       let ampTarget = 0;
       let act: Act | null = null;
-      let aim = -4;
       let speaking = false;
 
       if ("walk" in step) {
@@ -253,12 +251,13 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
         pos.x = nx;
         pos.y = ny;
         pos.s = from.s + (step.walk.s - from.s) * e;
-        phase += (moved / (STRIDE * Math.sqrt(pos.s))) * Math.PI;
-        ampTarget = clamp(1.5 * Math.sin(Math.PI * u));
+        phase += (moved / (STEP_PX * pos.s)) * Math.PI;
+        vx = step.walk.x - from.x;
+        vy = step.walk.y - from.y;
+        ampTarget = clamp(1.7 * Math.sin(Math.PI * u));
         if (u >= 1) next();
       } else {
         act = step.act;
-        aim = step.aim ?? -4;
         speaking = Boolean(step.say) && clock - stepT0 < step.ms - 350;
         // while someone is typing (not merely focused — on phones the field keeps focus) he waits
         const busy = performance.now() - lastTyped < 2500 && clock - stepT0 > step.ms * 0.5;
@@ -266,28 +265,29 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
       }
 
       // --- pose targets
+      const walkingNow = "walk" in step;
       amp = approach(amp, ampTarget, 10, dt);
-      const pointing = act === "point";
-      const ideaNow = act === "idea";
       const thinking = act === "think";
-      armF = approach(armF, pointing ? aim : ideaNow ? -58 : ARM_HANG + 14 * Math.sin(phase) * amp, pointing || ideaNow ? 7 : 12, dt);
-      finger = approach(finger, pointing || ideaNow ? 1 : 0, 9, dt);
-      think = approach(think, thinking ? 1 : 0, thinking ? 1.6 : 5, dt);
-      bulb = approach(bulb, ideaNow ? 1 : 0, ideaNow ? 14 : 3.5, dt);
-      tilt = approach(tilt, thinking ? -8 : 0, 4, dt);
-      lookX = approach(lookX, thinking ? -0.8 : pointing ? 1.4 : ideaNow ? 0 : 0.9 * amp, 6, dt);
-      lookY = approach(lookY, thinking ? -1.6 : ideaNow ? -1.2 : 0, 6, dt);
-
-      if (clock > nextSmileBurst) {
-        smileBurstUntil = clock + 1400;
-        nextSmileBurst = clock + 5000 + Math.random() * 4000;
-      }
-      const smileTarget = ideaNow || act === "smile" ? 1 : thinking ? -0.15 : pointing ? 0.55 : clock < smileBurstUntil ? 0.9 : 0.2;
-      smile = approach(smile, smileTarget, 6, dt);
+      const ideaNow = act === "idea";
+      const typed = clock - sayStart < sayText.length * 28 + 500;
+      yaw = approach(yaw, walkingNow ? yawFor(vx, vy) : facing * (act === "point" ? 0.3 : 0.12), walkingNow ? 5 : 6, dt);
+      show = approach(show, act === "point" || ideaNow ? 1 : thinking ? 0.45 : 0, 5, dt);
+      offer = approach(offer, act === "smile" ? 1 : 0, 4, dt);
+      talk = approach(talk, speaking && typed ? 1 : 0, 9, dt);
+      think = approach(think, thinking ? 1 : 0, 4, dt);
+      smile = approach(smile, thinking ? 0.15 : walkingNow ? 0.7 : 1, 5, dt);
+      // he looks at the visitor's cursor; at the tablet when it shows something; ahead when walking
+      const hx = vpLeft + pos.x;
+      const hy = boxTop + pos.y - HEAD_PX * pos.s * 0.85;
+      const seeX = mx < 0 ? 0 : clamp((mx - hx) / 420, -1, 1);
+      const seeY = mx < 0 ? 0 : clamp((hy - my) / 380, -1, 1);
+      const aside = thinking || ideaNow;
+      lookX = approach(lookX, clamp((aside ? 0.55 : walkingNow ? seeX * 0.4 : seeX) - yaw * 0.55, -1, 1), 5, dt);
+      lookY = approach(lookY, aside ? (thinking ? 0.5 : -0.45) : walkingNow ? 0 : seeY, 5, dt);
       say = approach(say, speaking ? 1 : 0, speaking ? 9 : 12, dt);
 
       if (clock > nextBlink) {
-        blinkUntil = clock + 140;
+        blinkUntil = clock + BLINK_MS;
         nextBlink = clock + 2200 + Math.random() * 3000;
       }
       hop = approach(hop, 0, 5, dt);
@@ -331,9 +331,11 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
     function render() {
       host!.style.zIndex = "20";
       renderBubble();
-      host!.style.transform = `translate(${pos.x - BASE_W * ANCHOR_X}px, ${pos.y - BASE_H * ANCHOR_Y}px) scale(${pos.s * facing}, ${pos.s})`;
-
-      applyPose(r, { phase, amp, clock, hop, armF, finger, tilt, lookX, lookY, smile, think, bulb, bulbStart, blinkUntil });
+      host!.style.transform = `translate(${pos.x - BASE_W * ANCHOR_X}px, ${pos.y - BASE_H * ANCHOR_Y}px) scale(${pos.s})`;
+      view.draw(
+        { t: clock / 1000, yaw, phase, walk: amp, lookX, lookY, smile, talk, blink: blinkAt(clock, blinkUntil), show, offer, think, hop },
+        amp < 0.05 && talk < 0.05 && hop < 0.02,
+      );
     }
 
     const ro = new ResizeObserver(() => layout());
@@ -346,6 +348,7 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
     io.observe(box);
     const relayout = () => layout();
     window.addEventListener("load", relayout);
+    window.addEventListener("pointermove", onPointer, { passive: true });
     const late = window.setTimeout(relayout, 1500);
 
     layout();
@@ -356,6 +359,7 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
       ro.disconnect();
       io.disconnect();
       window.removeEventListener("load", relayout);
+      window.removeEventListener("pointermove", onPointer);
       window.clearTimeout(late);
       box.removeEventListener("input", onType);
     };
@@ -382,7 +386,7 @@ export function WalkingAgent({ messages = [] }: { messages?: readonly string[] }
       className="pointer-events-none absolute top-0 left-0 opacity-0 transition-opacity duration-500"
       style={{ width: BASE_W, height: BASE_H, transformOrigin: `${ANCHOR_X * 100}% ${ANCHOR_Y * 100}%` }}
     >
-      <AgentSvg r={r} uid={uid} />
+      <AgentFigure canvas={canvas} still={still} />
     </div>
     </>
   );
